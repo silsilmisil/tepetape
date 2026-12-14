@@ -1,0 +1,56 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===== TepeTape（今までのもの。そのまま） =====
+    match /tapes/{code} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if code.size() == 6
+        && request.resource.data.keys().hasOnly(['to', 'count', 'createdAt', 'phones'])
+        && request.resource.data.phones is list
+        && request.resource.data.phones.size() <= 40;
+      allow update, delete: if false;
+      match /voices/{vid} {
+        allow get: if true;
+        allow list: if false;
+        allow create: if request.resource.data.keys().hasOnly(['pcm', 'n'])
+          && request.resource.data.pcm is bytes
+          && request.resource.data.pcm.size() < 600000;
+        allow update, delete: if false;
+      }
+    }
+
+    // ===== TepeBox（新しく追加） =====
+    // ワールド1つ = コード1つ。コードを知っている人だけが読める
+    match /worlds/{code} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if code.size() == 6
+        && request.resource.data.keys().hasOnly(['name', 'createdAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 20;
+      allow update, delete: if false;
+
+      // 声の一覧（どのモノに入っているか だけ。軽い）
+      match /notes/{vid} {
+        allow get, list: if true;
+        allow create: if request.resource.data.keys().hasOnly(['item', 'createdAt'])
+          && request.resource.data.item is int
+          && request.resource.data.item >= 0 && request.resource.data.item < 64;
+        allow update, delete: if false;
+      }
+      // 声のデータ本体（30秒で約480KB）
+      match /voices/{vid} {
+        allow get: if true;
+        allow list: if false;
+        allow create: if request.resource.data.keys().hasOnly(['pcm', 'item'])
+          && request.resource.data.pcm is bytes
+          && request.resource.data.pcm.size() < 600000
+          && request.resource.data.item is int;
+        allow update, delete: if false;
+      }
+    }
+  }
+}

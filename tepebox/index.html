@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>TepeBox</title>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<!-- TepeTapeと同じ設定ファイルを使う（ひとつ上のフォルダ）。tepebox フォルダにも置けば、そちらが優先 -->
+<script src="../firebase-config.js"></script>
+<script src="firebase-config.js"></script>
+<style>
+:root{--ink:#3b2f36;--cream:#fff7ea;--red:#ef4b4b;--blue:#3fa7f0;--yel:#ffcf4a;--pink:#f58fb0;--grn:#5fbf6a;
+  --sat:env(safe-area-inset-top);--sab:env(safe-area-inset-bottom);--sal:env(safe-area-inset-left);--sar:env(safe-area-inset-right)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#f6d9b8;color:var(--ink);
+  font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","M PLUS Rounded 1c",system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
+#c{position:fixed;left:0;top:0;width:100vw;height:100vh;width:100dvw;height:100dvh;display:block;filter:saturate(1.08) contrast(1.04)}
+[hidden]{display:none!important}
+button{font:inherit;border:0;cursor:pointer;color:inherit}
+/* 写真っぽい質感（周辺のかげ・あみ点・ざらつき） */
+#fx{position:fixed;inset:0;pointer-events:none;z-index:1;
+  background:radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(70,30,40,.32) 100%),
+  radial-gradient(circle,rgba(60,30,40,.12) 0.9px,transparent 1.2px) 0 0/4px 4px;mix-blend-mode:multiply}
+#grain{position:fixed;inset:0;pointer-events:none;z-index:1;opacity:.13;mix-blend-mode:overlay;background-size:180px 180px}
+
+/* ---------- タイトル ---------- */
+#title{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:20px;transition:opacity .6s}
+#title.fade{opacity:0;pointer-events:none}
+.panel{background:rgba(255,247,234,.93);border-radius:28px;padding:26px 26px 20px;width:min(420px,92vw);text-align:center;
+  box-shadow:0 10px 0 rgba(59,47,54,.18),0 20px 50px rgba(59,47,54,.25);border:3px solid var(--ink)}
+.logo{font-size:46px;font-weight:900;letter-spacing:.02em;line-height:1;margin:2px 0 4px}
+.logo span{display:inline-block;transform:rotate(var(--r));color:var(--c);-webkit-text-stroke:2px var(--ink);text-shadow:0 4px 0 var(--ink)}
+.sub{font-size:13px;opacity:.7;margin-bottom:18px}
+.big{display:block;width:100%;font-size:17px;font-weight:800;padding:15px 18px;border-radius:999px;margin:10px 0;border:3px solid var(--ink);box-shadow:0 5px 0 var(--ink);background:#fff;position:relative}
+.big:active{transform:translateY(3px);box-shadow:0 2px 0 var(--ink)}
+.big.red{background:var(--red);color:#fff}.big.blue{background:var(--blue);color:#fff}.big.yel{background:var(--yel)}.big.pink{background:var(--pink);color:#fff}
+.big:disabled{opacity:.5}
+.badge{position:absolute;right:-6px;top:-10px;background:var(--red);color:#fff;font-size:13px;font-weight:900;border-radius:999px;padding:3px 9px;border:3px solid var(--ink)}
+input.tx{width:100%;font:inherit;font-size:20px;font-weight:700;text-align:center;padding:12px;border-radius:16px;border:3px solid var(--ink);background:#fff;margin:6px 0;-webkit-user-select:text;user-select:text}
+input.code{letter-spacing:.3em;text-transform:uppercase}
+.lbl{font-size:14px;margin:4px 0 2px}
+.back{background:none;font-size:13px;opacity:.6;margin-top:6px;padding:6px}
+.err{color:var(--red);font-size:13px;margin:4px 0}
+.codeShow{font-size:34px;font-weight:900;letter-spacing:.18em;margin:2px 0 4px;font-family:ui-monospace,Menlo,monospace}
+.wname{font-size:20px;font-weight:800;margin-bottom:6px}
+.small{font-size:12px;opacity:.7;line-height:1.6}
+.row{display:flex;gap:8px;justify-content:center;align-items:center}
+.chip{font-size:13px;padding:7px 14px;border-radius:999px;border:2px solid var(--ink);background:#fff}
+.url{font-size:12px;word-break:break-all;background:#fff;border:2px dashed var(--ink);border-radius:12px;padding:10px;margin:8px 0;-webkit-user-select:all;user-select:all}
+.note{font-size:12px;margin-top:10px;opacity:.75}
+#ver{position:fixed;right:calc(10px + var(--sar));bottom:calc(8px + var(--sab));font-size:11px;opacity:.55;z-index:11}
+
+/* ---------- ゲーム中 ---------- */
+.hud{position:fixed;z-index:5}
+#pauseBtn{left:calc(12px + var(--sal));top:calc(12px + var(--sat));width:52px;height:52px;border-radius:50%;background:var(--cream);border:3px solid var(--ink);box-shadow:0 4px 0 var(--ink);font-size:20px;font-weight:900}
+#remain{right:calc(12px + var(--sar));top:calc(12px + var(--sat));background:var(--cream);border:3px solid var(--ink);border-radius:999px;padding:9px 18px;font-weight:800;font-size:17px;box-shadow:0 4px 0 var(--ink)}
+#remain b{color:var(--red);font-size:22px}
+#prompt{left:50%;bottom:calc(26px + var(--sab));transform:translateX(-50%);background:var(--cream);border:3px solid var(--ink);border-radius:999px;padding:10px 20px;font-weight:800;box-shadow:0 4px 0 var(--ink);white-space:nowrap}
+#prompt kbd{background:var(--ink);color:#fff;border-radius:6px;padding:1px 7px;font-size:13px;margin:0 3px}
+#act{right:calc(24px + var(--sar));bottom:calc(24px + var(--sab));width:96px;height:96px;border-radius:50%;background:var(--yel);border:4px solid var(--ink);box-shadow:0 5px 0 var(--ink);font-weight:900;font-size:17px}
+#act:active{transform:translateY(3px);box-shadow:0 2px 0 var(--ink)}
+#zone{position:fixed;left:0;top:0;bottom:0;width:55%;z-index:4}
+#stick{position:fixed;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;background:rgba(255,247,234,.35);border:3px solid rgba(59,47,54,.35);z-index:4;pointer-events:none;opacity:.6}
+#stick.on{opacity:1}
+#knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:var(--cream);border:3px solid var(--ink)}
+#tip{left:50%;top:calc(14px + var(--sat));transform:translateX(-50%);background:var(--cream);border:3px solid var(--ink);border-radius:999px;padding:9px 18px;font-weight:800;font-size:14px;box-shadow:0 4px 0 var(--ink);white-space:nowrap;max-width:80vw;overflow:hidden;text-overflow:ellipsis}
+#saveBtn{right:calc(14px + var(--sar));bottom:calc(14px + var(--sab));font-size:16px;font-weight:900;padding:14px 22px;border-radius:999px;background:var(--grn);color:#fff;border:3px solid var(--ink);box-shadow:0 5px 0 var(--ink)}
+#saveBtn:disabled{background:#bdb3a8}
+#zoomBox{left:calc(14px + var(--sal));bottom:calc(14px + var(--sab));display:flex;flex-direction:column;gap:8px}
+#zoomBox button{width:46px;height:46px;border-radius:50%;background:var(--cream);border:3px solid var(--ink);font-size:22px;font-weight:900;box-shadow:0 3px 0 var(--ink)}
+
+/* モーダル */
+.modal{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(59,47,54,.45);padding:14px}
+.card{background:var(--cream);border:3px solid var(--ink);border-radius:26px;width:min(440px,94vw);padding:20px 20px 16px;text-align:center;box-shadow:0 8px 0 var(--ink);position:relative;max-height:94vh;overflow:auto}
+.card h2{margin:0 0 4px;font-size:20px}
+.x{position:absolute;right:10px;top:10px;width:38px;height:38px;border-radius:50%;background:#fff;border:2px solid var(--ink);font-size:18px;font-weight:900}
+.recbig{width:120px;height:120px;border-radius:50%;background:var(--red);border:5px solid var(--ink);box-shadow:0 6px 0 var(--ink);margin:14px auto 8px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:17px;animation:pulse 1.6s infinite}
+.recbig.stop{background:#3b2f36;animation:none}
+.recbig.stop i{display:block;width:34px;height:34px;background:#fff;border-radius:6px}
+@keyframes pulse{50%{box-shadow:0 6px 0 var(--ink),0 0 0 12px rgba(239,75,75,.25)}}
+#recTime{font-size:14px;font-weight:700;opacity:.7}
+#meter{height:10px;border-radius:9px;background:#e9dccb;margin:8px 20px;overflow:hidden}#meterFill{height:100%;width:0;background:var(--red)}
+.hint{display:flex;align-items:center;gap:8px;margin-top:14px;background:#fff;border:2px solid var(--ink);border-radius:16px;padding:10px 10px 10px 14px;text-align:left}
+.hint .t{flex:1;font-size:15px;font-weight:700;line-height:1.5}
+.hint .t small{display:block;font-size:11px;opacity:.55;font-weight:700}
+#hintNext{flex:none;width:46px;height:46px;border-radius:50%;background:var(--grn);color:#fff;border:2px solid var(--ink);font-size:24px;line-height:1}
+#hintNext:active{transform:rotate(-90deg)}
+.done3{display:flex;gap:8px;justify-content:center;margin:14px 0 4px;flex-wrap:wrap}
+.done3 button{padding:12px 16px;border-radius:999px;border:3px solid var(--ink);background:#fff;font-weight:800;box-shadow:0 4px 0 var(--ink)}
+.done3 button.ok{background:var(--grn);color:#fff}
+.pend{font-size:12px;opacity:.75;margin-top:2px}
+.pend button{font-size:12px;background:none;text-decoration:underline;padding:2px 4px}
+
+/* 通話（声を聞く） */
+#call{position:fixed;inset:0;z-index:30;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .5s}
+#call .who{font-size:15px;opacity:.75;margin-bottom:10px}
+#call .tm{font-size:30px;font-weight:300;letter-spacing:.1em;font-family:ui-monospace,Menlo,monospace}
+#call .cnt{font-size:12px;opacity:.5;margin-top:10px}
+#glow{position:fixed;right:0;top:0;bottom:0;width:38vw;pointer-events:none;background:linear-gradient(to left,rgba(255,230,180,.85),rgba(255,180,120,.25) 30%,transparent 75%);opacity:0}
+#callStop{position:fixed;bottom:calc(30px + var(--sab));left:50%;transform:translateX(-50%);background:none;color:#fff;border:2px solid rgba(255,255,255,.4);border-radius:999px;padding:8px 20px;font-size:13px;opacity:.7}
+#toast{position:fixed;left:50%;top:22%;transform:translate(-50%,-10px);z-index:40;background:var(--cream);border:3px solid var(--ink);border-radius:18px;padding:12px 20px;font-weight:800;box-shadow:0 5px 0 var(--ink);opacity:0;transition:.3s;pointer-events:none;text-align:center;max-width:86vw}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+@media (max-height:520px){
+  #title{align-items:flex-start;overflow:auto;padding:10px}
+  .panel{padding:14px 18px 10px;margin:auto}
+  .logo{font-size:32px}.sub{margin-bottom:8px}
+  .big{padding:10px 16px;margin:7px 0;font-size:15px}
+  .codeShow{font-size:26px}
+  .card{padding:14px 16px 10px}
+  .recbig{width:90px;height:90px;margin:8px auto 4px}
+  .hint{margin-top:8px;padding:6px 8px 6px 12px}
+  #act{width:80px;height:80px;font-size:15px}
+}
+#loading{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:rgba(246,217,184,.85);font-weight:800;font-size:16px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="fx"></div><div id="grain"></div>
+
+<!-- タイトル -->
+<div id="title">
+  <div class="panel">
+    <div class="logo"><span style="--c:#ef4b4b;--r:-6deg">T</span><span style="--c:#ffcf4a;--r:4deg">e</span><span style="--c:#3fa7f0;--r:-3deg">p</span><span style="--c:#5fbf6a;--r:5deg">e</span><span style="--c:#f58fb0;--r:-4deg">B</span><span style="--c:#ffcf4a;--r:3deg">o</span><span style="--c:#ef4b4b;--r:-5deg">x</span></div>
+    <div class="sub">ともだちの声が かくれている せかい</div>
+
+    <div id="pHome">
+      <button class="big red" id="bCreate">自分のワールドを つくる</button>
+      <button class="big yel" id="bEnter">自分のワールドに 入る</button>
+      <div class="note">音を 出して あそんでね</div>
+    </div>
+
+    <div id="pName" hidden>
+      <div class="lbl">あなたの なまえは？</div>
+      <input class="tx" id="nameIn" maxlength="12" placeholder="なまえ" autocomplete="off">
+      <div class="small">ともだちが 録音するときに 呼ぶ なまえだよ</div>
+      <button class="big red" id="nameGo">ワールドを つくる</button>
+      <button class="back" data-back>もどる</button>
+    </div>
+
+    <div id="pCode" hidden>
+      <div class="lbl">ワールドの コード</div>
+      <input class="tx code" id="codeIn" maxlength="6" placeholder="XXXXXX" autocomplete="off" autocapitalize="characters">
+      <div class="err" id="codeErr" hidden></div>
+      <button class="big yel" id="codeGo">ひらく</button>
+      <button class="back" data-back>もどる</button>
+    </div>
+
+    <div id="pMenu" hidden>
+      <div class="wname" id="menuName"></div>
+      <div class="small">ワールドの コード</div>
+      <div class="codeShow" id="menuCode"></div>
+      <div class="row"><button class="chip" id="copyCode">コードを コピー</button></div>
+      <div class="small" style="margin-top:6px">このコードは メモしておいてね。また入るときに つかうよ</div>
+      <button class="big blue" id="goWorld">ワールドに 入る<span class="badge" id="newBadge" hidden></span></button>
+      <button class="big pink" id="askRec">録音を おねがいする</button>
+      <div id="askBox" hidden>
+        <div class="small">このURLを、声を入れてほしい人に おくってね</div>
+        <div class="url" id="askUrl"></div>
+        <div class="row"><button class="chip" id="copyUrl">URLを コピー</button><button class="chip" id="shareUrl" hidden>おくる…</button></div>
+      </div>
+      <button class="back" data-back>タイトルへ</button>
+    </div>
+
+    <div id="pBusy" hidden><div style="padding:30px 0;font-weight:800" id="busyTx">よみこみちゅう…</div></div>
+  </div>
+</div>
+
+<!-- 録音する人の はじめの画面 -->
+<div id="recIntro" class="modal" hidden style="z-index:12">
+  <div class="card">
+    <div class="logo" style="font-size:30px"><span style="--c:#ef4b4b;--r:-6deg">T</span><span style="--c:#ffcf4a;--r:4deg">e</span><span style="--c:#3fa7f0;--r:-3deg">p</span><span style="--c:#5fbf6a;--r:5deg">e</span><span style="--c:#f58fb0;--r:-4deg">B</span><span style="--c:#ffcf4a;--r:3deg">o</span><span style="--c:#ef4b4b;--r:-5deg">x</span></div>
+    <h2 id="introName" style="margin-top:10px"></h2>
+    <p class="small" style="font-size:14px;line-height:1.8">ワールドの中の いろんなモノに、<br>あなたの声を かくしてね。<br><b id="introName2"></b> が歩きまわって 見つけるよ。</p>
+    <p class="small">ドラッグで 見まわして、モノを タップすると 録音できる</p>
+    <button class="big red" id="introGo">はじめる</button>
+    <div class="err" id="introErr" hidden></div>
+  </div>
+</div>
+
+<!-- 録音側 HUD -->
+<div id="recHud" hidden>
+  <div class="hud" id="tip">モノを タップして 声を かくそう</div>
+  <div class="hud" id="zoomBox"><button id="zIn">＋</button><button id="zOut">－</button></div>
+  <button class="hud" id="saveBtn" disabled>終了して保存</button>
+</div>
+
+<!-- 録音モーダル -->
+<div id="rec" class="modal" hidden>
+  <div class="card">
+    <button class="x" id="recClose">×</button>
+    <h2 id="recItem"></h2>
+    <div class="pend" id="recPend"></div>
+    <button class="recbig" id="recStart">● 録音</button>
+    <button class="recbig stop" id="recStop" hidden><i></i></button>
+    <div id="recTime"></div>
+    <div id="meter"><div id="meterFill"></div></div>
+    <div class="done3" id="recDone" hidden>
+      <button id="recPlay">▶ きく</button><button id="recRetry">とりなおす</button><button class="ok" id="recOk">これで かくす</button>
+    </div>
+    <div class="err" id="micErr" hidden>マイクが つかえなかった。ブラウザの マイクの許可を 確認してね</div>
+    <div class="hint">
+      <div class="t"><small>ヒント（なんでも しゃべってOK）</small><span id="hintTx"></span></div>
+      <button id="hintNext" title="べつのヒント">♻</button>
+    </div>
+  </div>
+</div>
+
+<!-- 保存できた -->
+<div id="saved" class="modal" hidden>
+  <div class="card">
+    <h2>保存したよ！</h2>
+    <p class="small" style="font-size:14px;line-height:1.8"><b id="savedName"></b> が ワールドを 歩くと、<br>あなたの声が 見つかるよ。</p>
+    <button class="big" id="savedMore">もっと かくす</button>
+  </div>
+</div>
+
+<!-- 聞く側 HUD -->
+<div id="listenHud" hidden>
+  <button class="hud" id="pauseBtn">❚❚</button>
+  <div class="hud" id="remain">のこり <b id="remainN">0</b> 個</div>
+  <div class="hud" id="prompt" hidden></div>
+  <div id="zone"></div><div id="stick"><div id="knob"></div></div>
+  <button class="hud" id="act" hidden>しらべる</button>
+</div>
+<div id="pause" class="modal" hidden>
+  <div class="card">
+    <h2>ポーズ</h2>
+    <button class="big blue" id="resume">ゲームに 戻る</button>
+    <button class="big" id="toTitle">タイトルに 戻る</button>
+  </div>
+</div>
+
+<div id="call" hidden><div class="who" id="callWho"></div><div class="tm" id="callTime">0:00</div><div class="cnt" id="callCnt"></div><div id="glow"></div><button id="callStop">とめる</button></div>
+<div id="toast"></div>
+<div id="loading" hidden>よみこみちゅう…</div>
+<div id="ver"></div>
+<script type="module" src="game.js?v=0.1.0"></script>
+</body>
+</html>
