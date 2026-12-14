@@ -1,17 +1,19 @@
 import * as THREE from "three";
-import {buildWorld,makeKid,ITEMS} from "./world.js";
+import {makePlanet,makeCrystal,makeShards,makeHero,PR,hashStr} from "./planet.js?v=0.2.0";
 
-const GAME_VER="v0.1.0";
+const GAME_VER="v0.2.0";
 const $=id=>document.getElementById(id);
 const isTouch=("ontouchstart" in window)||navigator.maxTouchPoints>0;
 $("ver").textContent="TepeBox "+GAME_VER;
+const V3=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
+const Y=V3(0,1,0);
 
 /* ================= 画面の質感（ざらつき） ================= */
 {const c=document.createElement("canvas");c.width=c.height=180;const g=c.getContext("2d"),d=g.createImageData(180,180);
  for(let i=0;i<d.data.length;i+=4){const v=Math.random()*255;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=255}g.putImageData(d,0,0);
  $("grain").style.backgroundImage=`url(${c.toDataURL()})`;}
 
-/* ================= 3D ================= */
+/* ================= 3D（宇宙と惑星） ================= */
 const canvas=$("c");
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
 renderer.setPixelRatio(Math.min(1.75,devicePixelRatio||1));
@@ -19,36 +21,39 @@ renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
 const scene=new THREE.Scene();
-scene.background=new THREE.Color("#f6d2ae");
-scene.fog=new THREE.Fog("#f6d2ae",38,80);
-const camera=new THREE.PerspectiveCamera(34,1,0.5,200);
-scene.add(new THREE.HemisphereLight("#fff0dc","#7a9a5a",1.15));
-const sun=new THREE.DirectionalLight("#fff1d6",2.3);
-sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
-Object.assign(sun.shadow.camera,{left:-24,right:24,top:24,bottom:-24,near:1,far:80});sun.shadow.bias=-0.0006;sun.shadow.normalBias=.03;
+scene.background=new THREE.Color("#141238");
+const camera=new THREE.PerspectiveCamera(34,1,0.3,600);
+const hemi=new THREE.HemisphereLight("#fff1e0","#5a4a8a",1.15);scene.add(hemi);
+const sun=new THREE.DirectionalLight("#fff1d6",2.4);
+sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-0.0006;sun.shadow.normalBias=.04;
 scene.add(sun,sun.target);
-// 夕方っぽい大きな太陽（背景）
-const sunDisc=new THREE.Mesh(new THREE.CircleGeometry(14,48),new THREE.MeshBasicMaterial({color:"#fff3df",fog:false}));
-scene.add(sunDisc);
-
-const camT=new THREE.Vector3(0,0,0);       // カメラが見る点
-let zoom=1;
-const CAM_OFF=new THREE.Vector3(0,19,14);
-function placeCamera(){
-  const off=CAM_OFF.clone().multiplyScalar(zoom);
-  camera.position.copy(camT).add(off);camera.lookAt(camT);
-  sun.position.copy(camT).add(new THREE.Vector3(-14,26,10));sun.target.position.copy(camT);
-  sunDisc.position.copy(camT).add(new THREE.Vector3(-30,6,-70));sunDisc.lookAt(camera.position);
+const rim=new THREE.DirectionalLight("#9ab8ff",.9);scene.add(rim,rim.target);
+function setShadowBox(s){Object.assign(sun.shadow.camera,{left:-s,right:s,top:s,bottom:-s,near:1,far:120});sun.shadow.camera.updateProjectionMatrix()}
+// 星空
+{
+  const n=1600,p=new Float32Array(n*3),c=new Float32Array(n*3),col=new THREE.Color();
+  for(let i=0;i<n;i++){const u=Math.random()*2-1,a=Math.random()*Math.PI*2,s=Math.sqrt(1-u*u),r=260+Math.random()*80;
+    p.set([s*Math.cos(a)*r,u*r,s*Math.sin(a)*r],i*3);col.setHSL(Math.random()<.3?.08:.62,.6,.75+Math.random()*.25);col.toArray(c,i*3)}
+  const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(p,3));g.setAttribute("color",new THREE.BufferAttribute(c,3));
+  scene.add(new THREE.Points(g,new THREE.PointsMaterial({size:2,sizeAttenuation:false,vertexColors:true,transparent:true,opacity:.9,depthWrite:false})));
+  // 遠くの星たち
+  const far=[["#ffb36b",9,V3(-150,60,-190)],["#8fd3ff",5,V3(170,-40,-160)],["#f58fb0",3.5,V3(90,110,-200)]];
+  for(const[cl,r,ps]of far){const m=new THREE.Mesh(new THREE.SphereGeometry(r,32,20),new THREE.MeshBasicMaterial({color:cl}));m.position.copy(ps);scene.add(m)}
+  const ring=new THREE.Mesh(new THREE.RingGeometry(12,17,48),new THREE.MeshBasicMaterial({color:"#ffd9a8",side:THREE.DoubleSide,transparent:true,opacity:.55}));
+  ring.position.set(-150,60,-190);ring.rotation.set(1.2,.3,0);scene.add(ring);
 }
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w/h<1?50:34;camera.updateProjectionMatrix()}
 addEventListener("resize",resize);resize();
+// 惑星全体が画面に収まる距離
+function fitDist(r){const t=Math.tan(camera.fov*Math.PI/360),ht=Math.min(t,t*camera.aspect);return r/(ht*.82)}
 
-let world=null;
-function loadWorld(code){
-  if(world){scene.remove(world.root);world.root.traverse(o=>{if(o.geometry)o.geometry.dispose()})}
-  world=buildWorld(scene,code);
+let P=null;   // いまの惑星
+function loadPlanet(c){
+  if(hero&&hero.parent)hero.parent.remove(hero);
+  for(const b of bits){if(b.m)scene.remove(b.m);if(b.light)scene.remove(b.light)}bits=[];
+  if(P){scene.remove(P.group);P.group.traverse(o=>{if(o.geometry)o.geometry.dispose()})}
+  P=makePlanet(scene,c);crystalList=[];
 }
-function itemBox(it){return new THREE.Box3().setFromObject(it.obj)}
 
 /* ================= 保存先（Firebase、なければこの端末） ================= */
 let db=null;
@@ -59,7 +64,7 @@ const ALPH="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 function newCode(){const a=new Uint32Array(6);crypto.getRandomValues(a);let s="";for(const v of a)s+=ALPH[v%ALPH.length];return s}
 const u8ToB64=u=>{let s="";for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)};
 const b64ToU8=b=>Uint8Array.from(atob(b),c=>c.charCodeAt(0));
-
+const r2=a=>a.map(x=>Math.round(x*100)/100);
 const fbStore={
   async createWorld(name){
     const col=db.collection("worlds");let code=newCode();
@@ -67,39 +72,44 @@ const fbStore={
     await col.doc(code).set({name,createdAt:firebase.firestore.FieldValue.serverTimestamp()});return code;
   },
   async getWorld(code){const s=await db.collection("worlds").doc(code).get();return s.exists?s.data():null},
-  async listNotes(code){const q=await db.collection("worlds").doc(code).collection("notes").get();return q.docs.map(d=>({id:d.id,item:d.data().item}))},
+  async listNotes(code){const q=await db.collection("worlds").doc(code).collection("notes").get();return q.docs.map(d=>({id:d.id,...d.data()}))},
   async loadVoice(code,id){const s=await db.collection("worlds").doc(code).collection("voices").doc(id).get();return s.data().pcm.toUint8Array()},
   async saveVoices(code,list,prog){
-    const w=db.collection("worlds").doc(code);let done=0;
+    const w=db.collection("worlds").doc(code);
     for(let i=0;i<list.length;i+=4){
       const b=db.batch();
       for(const v of list.slice(i,i+4)){
         const ref=w.collection("voices").doc();
-        b.set(ref,{pcm:firebase.firestore.Blob.fromUint8Array(v.pcm),item:v.item});
-        b.set(w.collection("notes").doc(ref.id),{item:v.item,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+        b.set(ref,{pcm:firebase.firestore.Blob.fromUint8Array(v.pcm)});
+        b.set(w.collection("notes").doc(ref.id),{p:r2(v.p),n:r2(v.n),createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+        v.id=ref.id;
       }
-      await b.commit();done=Math.min(list.length,i+4);prog&&prog(done,list.length);
+      await b.commit();prog&&prog(Math.min(list.length,i+4),list.length);
     }
   }
 };
-// Firebaseの設定がないときは、この端末の中だけに保存（ためし用）
 const LS="tepebox_local_v1";
 const lsGet=()=>{try{return JSON.parse(localStorage.getItem(LS))||{}}catch(e){return{}}};
 const lsSet=o=>localStorage.setItem(LS,JSON.stringify(o));
 const localStore={
   async createWorld(name){const o=lsGet();let code=newCode();while(o[code])code=newCode();o[code]={name,voices:[]};lsSet(o);return code},
   async getWorld(code){const w=lsGet()[code];return w?{name:w.name}:null},
-  async listNotes(code){const w=lsGet()[code];return w?w.voices.map(v=>({id:v.id,item:v.item})):[]},
+  async listNotes(code){const w=lsGet()[code];return w?w.voices.map(v=>({id:v.id,p:v.p,n:v.n,item:v.item})):[]},
   async loadVoice(code,id){return b64ToU8(lsGet()[code].voices.find(v=>v.id===id).pcm)},
-  async saveVoices(code,list,prog){const o=lsGet();for(const v of list)o[code].voices.push({id:newCode()+newCode(),item:v.item,pcm:u8ToB64(v.pcm)});
+  async saveVoices(code,list,prog){const o=lsGet();for(const v of list){v.id=newCode()+newCode();o[code].voices.push({id:v.id,p:r2(v.p),n:r2(v.n),pcm:u8ToB64(v.pcm)})}
     try{lsSet(o)}catch(e){throw new Error("この端末の 保存容量が いっぱい")}prog&&prog(list.length,list.length)}
 };
 const store=db?fbStore:localStore;
-
-// 聞いた声の記録（この端末）
 const heardKey=c=>"tepebox_heard_"+c;
 const getHeard=c=>{try{return new Set(JSON.parse(localStorage.getItem(heardKey(c)))||[])}catch(e){return new Set}};
 const addHeard=(c,id)=>{const s=getHeard(c);s.add(id);localStorage.setItem(heardKey(c),JSON.stringify([...s]))};
+
+// 声の位置（旧バージョンの「モノ」形式は、コードから決まった場所へ）
+function noteSpot(nt){
+  if(nt.p&&nt.n)return{p:V3(...nt.p),n:V3(...nt.n).normalize()};
+  const h=hashStr(nt.id);const u=(h%1000)/500-1,a=((h>>>10)%1000)/1000*Math.PI*2,s=Math.sqrt(1-u*u);
+  const d=V3(s*Math.cos(a),u,s*Math.sin(a));return{p:P.surf(d),n:d};
+}
 
 /* ================= 声のデータ（16kHz・8bit μ-law：電話品質） ================= */
 const SR=16000,MAXSEC=30;
@@ -191,7 +201,7 @@ function panel(id){PANELS.forEach(p=>$(p).hidden=p!==id)}
 function showTitle(){
   mode="title";$("title").hidden=false;$("title").classList.remove("fade");$("ver").hidden=false;
   $("listenHud").hidden=true;$("recHud").hidden=true;
-  loadWorld("TITLE");if(kid)kid.visible=false;zoom=1.25;panel("pHome");setBgm(.12);
+  loadPlanet("TITLE");panel("pHome");setBgm(.12);
 }
 document.querySelectorAll("[data-back]").forEach(b=>b.onclick=()=>{sfx.tap();panel("pHome")});
 $("bCreate").onclick=()=>{ensureAudio();sfx.tap();panel("pName");setTimeout(()=>$("nameIn").focus(),50)};
@@ -212,11 +222,10 @@ $("codeGo").onclick=async()=>{
     await openMenu(c,w)}
   catch(e){console.error(e);$("codeErr").textContent="よみこめなかった："+(e.message||e);$("codeErr").hidden=false;panel("pCode")}
 };
-let notes=[];
 async function openMenu(c,w){
   code=c;wname=w.name;localStorage.setItem("tepebox_last",c);
-  $("menuName").textContent=wname+" の ワールド";$("menuCode").textContent=c;$("askBox").hidden=true;
-  loadWorld(c);panel("pMenu");
+  $("menuName").textContent=wname+" の ほし";$("menuCode").textContent=c;$("askBox").hidden=true;
+  if(mode==="title")loadPlanet(c);panel("pMenu");
   $("newBadge").hidden=true;
   try{notes=await store.listNotes(c);const h=getHeard(c);const n=notes.filter(x=>!h.has(x.id)).length;
     if(n){$("newBadge").textContent="+"+n;$("newBadge").hidden=false}}catch(e){console.warn(e)}
@@ -228,27 +237,89 @@ $("copyUrl").onclick=()=>copy(recUrl(),()=>toast("URLを コピーした"));
 $("shareUrl").onclick=()=>navigator.share({title:"TepeBox",text:wname+" のワールドに 声を かくして！",url:recUrl()}).catch(()=>{});
 $("goWorld").onclick=()=>{ensureAudio();sfx.open();startListen()};
 
-/* ================= 聞く側 ================= */
-let kid=null;
-const pos=new THREE.Vector3(),vel=new THREE.Vector3();let face=0,walkPh=0;
+
+/* ================= 効果音（ハンマー・ガラス） ================= */
+function noiseBurst(dur,f,q,vol,type="bandpass",sweepTo){
+  if(!actx)return;const n=Math.floor(actx.sampleRate*dur),b=actx.createBuffer(1,n,actx.sampleRate),d=b.getChannelData(0);
+  for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2);
+  const s=actx.createBufferSource();s.buffer=b;const fl=actx.createBiquadFilter();fl.type=type;fl.frequency.value=f;fl.Q.value=q;
+  if(sweepTo)fl.frequency.exponentialRampToValueAtTime(sweepTo,actx.currentTime+dur);
+  const g=actx.createGain();g.gain.value=vol;s.connect(fl);fl.connect(g);g.connect(actx.destination);s.start();
+}
+sfx.whoosh=()=>noiseBurst(.22,400,1.2,.25,"bandpass",2200);
+sfx.thud=()=>{noiseBurst(.18,220,.8,.5,"lowpass");tone([140,90],.14,"sine",.25,.05)};
+sfx.glass=()=>{noiseBurst(.5,5200,.7,.35,"highpass");tone([2093,2637,3136,2349,3520],.35,"sine",.06,.035)};
+
+/* ================= クリスタル ================= */
+let crystalList=[];    // {obj, id, seed, broken, pending, noteIdx}
+function addCrystal(p,n,seed,opt={}){
+  const holder=new THREE.Group();
+  holder.position.copy(p);holder.quaternion.setFromUnitVectors(Y,n);
+  const c=opt.shards?makeShards(seed):makeCrystal(seed);
+  const spin=new THREE.Group();spin.add(c);holder.add(spin);
+  if(opt.dim){c.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.opacity=.4}})}
+  P.crystals.add(holder);
+  const e=Object.assign({obj:holder,spin,seed,p:p.clone(),n:n.clone()},opt);crystalList.push(e);return e;
+}
+function removeCrystal(e){P.crystals.remove(e.obj);crystalList=crystalList.filter(x=>x!==e)}
+function animCrystals(dt){
+  for(const e of crystalList){if(e.shards)continue;e.spin.rotation.y+=dt*.8;e.spin.position.y=Math.sin(time*2+e.seed)*.12}
+}
+// 割れて飛ぶかけら
+let bits=[];
+function shatter(e){
+  const wp=e.obj.getWorldPosition(V3()),up=wp.clone().normalize();
+  const m=makeCrystal(e.seed).userData.mat.clone();m.transparent=true;
+  for(let i=0;i<22;i++){
+    const s=new THREE.Mesh(new THREE.TetrahedronGeometry(.12+Math.random()*.22),m);
+    s.position.copy(wp).add(up.clone().multiplyScalar(.9+Math.random()*.6));
+    const v=V3(Math.random()-.5,Math.random()-.5,Math.random()-.5).normalize().multiplyScalar(3+Math.random()*4).add(up.clone().multiplyScalar(4));
+    scene.add(s);bits.push({m:s,v,life:1.2+Math.random()*.4,spin:V3(Math.random()*8,Math.random()*8,0)});
+  }
+  // ぱっと光る
+  const fl=new THREE.PointLight("#ffffff",40,8);fl.position.copy(wp).add(up.clone().multiplyScalar(1.2));scene.add(fl);bits.push({light:fl,life:.35});
+}
+function animBits(dt){
+  bits=bits.filter(b=>{
+    b.life-=dt;
+    if(b.light){b.light.intensity=Math.max(0,b.life)*110;if(b.life<=0){scene.remove(b.light);return false}return true}
+    const g=b.m.position.clone().normalize().multiplyScalar(-12);b.v.addScaledVector(g,dt);b.m.position.addScaledVector(b.v,dt);
+    // 地面より下に行かない
+    const d=b.m.position.clone().normalize();const floor=P.surf(d).length()+.05;if(b.m.position.length()<floor){b.m.position.copy(d.multiplyScalar(floor));b.v.multiplyScalar(.3)}
+    b.m.rotation.x+=b.spin.x*dt;b.m.rotation.y+=b.spin.y*dt;
+    b.m.material.opacity=Math.min(1,b.life*1.5);
+    if(b.life<=0){scene.remove(b.m);b.m.geometry.dispose();return false}return true;
+  });
+}
+
+/* ================= 聞く側：惑星を歩いて、ハンマーで割る ================= */
+let hero=null;
+const pos=V3(),vel=V3(),fwd=V3(0,0,1),camBack=V3(0,0,1);
+let walkPh=0,swingT=-1,hitDone=false,shake=0;
 const keys=new Set();
-let lock=false,paused=false,near=null;
+let lock=false,paused=false;
 const voiceCache=new Map();
-const bubble=(()=>{const c=document.createElement("canvas");c.width=c.height=128;const g=c.getContext("2d");
-  g.fillStyle="#fff7ea";g.strokeStyle="#3b2f36";g.lineWidth=8;g.beginPath();g.arc(64,56,44,0,7);g.fill();g.stroke();
-  g.beginPath();g.moveTo(52,96);g.lineTo(64,122);g.lineTo(76,96);g.fill();g.stroke();g.fillStyle="#fff7ea";g.fillRect(50,88,28,12);
-  g.fillStyle="#3b2f36";g.font="900 60px sans-serif";g.textAlign="center";g.textBaseline="middle";g.fillText("!",64,58);
-  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,transparent:true}));s.scale.set(1.3,1.3,1);s.renderOrder=10;s.visible=false;scene.add(s);return s})();
+let notes=[];
 
 async function startListen(){
   mode="listen";$("title").classList.add("fade");setTimeout(()=>{if(mode!=="title")$("title").hidden=true},600);$("ver").hidden=true;
-  if(!kid){kid=makeKid();scene.add(kid)}
-  kid.visible=true;pos.set(0,0,0);vel.set(0,0,0);face=0;camT.set(0,0,0);zoom=1;
-  $("listenHud").hidden=false;$("act").hidden=true;$("prompt").hidden=true;
+  loadPlanet(code);P.group.quaternion.identity();
+  if(!hero){hero=makeHero()}
+  P.group.add(hero);hero.visible=true;
+  pos.copy(P.surf(P.start));vel.set(0,0,0);
+  const up=pos.clone().normalize();
+  camBack.copy(Math.abs(up.y)<.9?Y:V3(1,0,0)).sub(up.clone().multiplyScalar((Math.abs(up.y)<.9?Y:V3(1,0,0)).dot(up))).normalize();
+  fwd.copy(camBack).negate();
+  camPos.copy(pos).addScaledVector(up,12).addScaledVector(camBack,9);camUp.copy(up);
+  setShadowBox(14);
+  $("listenHud").hidden=false;$("act").hidden=!isTouch;
+  $("prompt").innerHTML=isTouch?"クリスタルを さがして、ハンマーで わろう":"やじるしで あるく ／ <kbd>スペース</kbd> ハンマー ／ <kbd>Q</kbd><kbd>E</kbd> 見る向き";
+  $("prompt").style.bottom=isTouch?"140px":"";$("prompt").hidden=false;setTimeout(()=>$("prompt").hidden=true,6000);
   try{notes=await store.listNotes(code)}catch(e){toast("声の一覧を よみこめなかった")}
+  const h=getHeard(code);
+  for(const nt of notes){const s=noteSpot(nt);addCrystal(s.p,s.n,hashStr(nt.id),h.has(nt.id)?{shards:true,id:nt.id}:{id:nt.id})}
   updateRemain();setBgm(.12);
-  // 声を うしろで先によみこんでおく
-  for(const n of notes){if(!voiceCache.has(n.id))store.loadVoice(code,n.id).then(u=>voiceCache.set(n.id,u)).catch(()=>{})}
+  for(const n of notes){if(!voiceCache.has(n.id)&&!h.has(n.id))store.loadVoice(code,n.id).then(u=>voiceCache.set(n.id,u)).catch(()=>{})}
   if(!notes.length)setTimeout(()=>toast("まだ 声が かくされていないみたい<br><small>タイトルから「録音を おねがいする」をしてね</small>",4200),800);
 }
 let allDoneShown=false;
@@ -258,15 +329,14 @@ function updateRemain(){
   if(n===0&&notes.length&&!allDoneShown){allDoneShown=true;setTimeout(()=>toast("ぜんぶの声を 見つけた！",3200),600)}
 }
 addEventListener("keydown",e=>{
-  if(mode!=="listen")return;
-  if(e.target.tagName==="INPUT")return;
+  if(mode!=="listen"||e.target.tagName==="INPUT")return;
   if(e.key==="Escape"){togglePause();return}
-  if(e.key===" "||e.key==="Enter"){e.preventDefault();if(!lock&&!paused&&near)examine(near);return}
+  if(e.key===" "||e.key==="Enter"){e.preventDefault();if(!e.repeat)swing();return}
   keys.add(e.key.toLowerCase());
 });
 addEventListener("keyup",e=>keys.delete(e.key.toLowerCase()));
 addEventListener("blur",()=>keys.clear());
-$("act").onclick=()=>{if(!lock&&!paused&&near)examine(near)};
+$("act").onclick=()=>swing();
 // スティック
 const stick={id:null,ox:0,oy:0,dx:0,dy:0};
 const stickEl=$("stick"),knob=$("knob");
@@ -276,146 +346,239 @@ $("zone").addEventListener("pointerdown",e=>{stick.id=e.pointerId;stick.ox=e.cli
 $("zone").addEventListener("pointermove",e=>{if(e.pointerId!==stick.id)return;let dx=e.clientX-stick.ox,dy=e.clientY-stick.oy;const l=Math.hypot(dx,dy),m=46;if(l>m){dx*=m/l;dy*=m/l}stick.dx=dx/m;stick.dy=dy/m;knob.style.transform=`translate(${dx}px,${dy}px)`});
 const endStick=e=>{if(e&&e.pointerId!==stick.id)return;stick.id=null;stick.dx=stick.dy=0;restStick()};
 $("zone").addEventListener("pointerup",endStick);$("zone").addEventListener("pointercancel",endStick);
+// 右側のドラッグで 見る向きを回す（スマホ）
+let lookDrag=null;
+canvas.addEventListener("pointerdown",e=>{if(mode==="listen"){lookDrag={x:e.clientX,id:e.pointerId};canvas.setPointerCapture(e.pointerId)}});
+canvas.addEventListener("pointermove",e=>{if(mode==="listen"&&lookDrag&&e.pointerId===lookDrag.id){const dx=e.clientX-lookDrag.x;lookDrag.x=e.clientX;camBack.applyAxisAngle(pos.clone().normalize(),-dx*.008)}});
+canvas.addEventListener("pointerup",e=>{if(lookDrag&&e.pointerId===lookDrag.id)lookDrag=null});
 
 function togglePause(){if(lock)return;paused=!paused;$("pause").hidden=!paused;keys.clear();endStick();sfx.tap()}
-$("pauseBtn").onclick=togglePause;
-$("resume").onclick=togglePause;
-$("toTitle").onclick=()=>{paused=false;$("pause").hidden=true;sfx.tap();if(kid)kid.visible=false;bubble.visible=false;showTitle();openMenu(code,{name:wname})};
+$("pauseBtn").onclick=togglePause;$("resume").onclick=togglePause;
+$("toTitle").onclick=()=>{paused=false;$("pause").hidden=true;sfx.tap();showTitle();openMenu(code,{name:wname})};
 
-function moveKid(dt){
+function swing(){
+  if(mode!=="listen"||lock||paused||swingT>=0)return;
+  ensureAudio();swingT=0;hitDone=false;sfx.whoosh();
+}
+const SW_UP=.13,SW_DOWN=.11,SW_HOLD=.14,SW_BACK=.25,REST=-.2,UPA=-1.7,DOWNA=2.05;
+function hammerAngle(t){
+  if(t<SW_UP)return REST+(UPA-REST)*(t/SW_UP);
+  t-=SW_UP;if(t<SW_DOWN){const k=t/SW_DOWN;return UPA+(DOWNA-UPA)*k*k}
+  t-=SW_DOWN;if(t<SW_HOLD)return DOWNA;
+  t-=SW_HOLD;if(t<SW_BACK){const k=t/SW_BACK;return DOWNA+(REST-DOWNA)*(1-Math.pow(1-k,2))}
+  return null;
+}
+function impact(){
+  const up=pos.clone().normalize();
+  const hitP=pos.clone().addScaledVector(fwd,2.2);
+  shake=.25;
+  // 土けむり
+  dust(hitP,up);
+  let best=null,bd=1e9;
+  for(const e of crystalList){
+    if(e.shards||e.pending)continue;
+    const c=e.obj.getWorldPosition(V3());
+    // 星の丸みに合わせて、地面の上での 横のきょり と 高さ を測る（木の上も 根もとから 届く）
+    const hz=PR*c.clone().normalize().angleTo(hitP.clone().normalize());
+    const rad=c.length()-hitP.length();
+    if(hz<1.9&&rad>-2&&rad<8.5&&hz<bd){bd=hz;best=e}
+  }
+  if(!best){sfx.thud();return}
+  breakCrystal(best);
+}
+function dust(p,up){
+  const m=new THREE.MeshBasicMaterial({color:"#fff4dd",transparent:true,opacity:.8,depthWrite:false});
+  for(let i=0;i<8;i++){const s=new THREE.Mesh(new THREE.SphereGeometry(.18+Math.random()*.15,8,6),m.clone());s.position.copy(p).addScaledVector(up,.2);
+    const t=V3(Math.random()-.5,0,Math.random()-.5);t.addScaledVector(up,-t.dot(up)).normalize().multiplyScalar(2+Math.random()*2).addScaledVector(up,1.2);
+    scene.add(s);bits.push({m:s,v:t,life:.5+Math.random()*.3,spin:V3()})}
+}
+async function breakCrystal(e){
+  lock=true;keys.clear();endStick();
+  sfx.glass();shatter(e);
+  const id=e.id,p=e.p,n=e.n,seed=e.seed;removeCrystal(e);addCrystal(p,n,seed,{shards:true,id});
+  await new Promise(r=>setTimeout(r,900));
+  sfx.find();setBgm(0);
+  $("callWho").textContent="クリスタルから 声が きこえる…";$("callCnt").textContent="";
+  $("call").style.opacity=0;$("call").hidden=false;requestAnimationFrame(()=>$("call").style.opacity=1);
+  $("callStop").onclick=()=>{if(current)current.stop()};
+  const t0=performance.now();const iv=setInterval(()=>{const s=Math.floor((performance.now()-t0)/1000);$("callTime").textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`},250);
+  await new Promise(r=>setTimeout(r,700));
+  let u=voiceCache.get(id);
+  if(!u){try{u=await store.loadVoice(code,id);voiceCache.set(id,u)}catch(err){u=null}}
+  if(u)await new Promise(r=>playRight(decodeVoice(u),r));
+  else toast("声を よみこめなかった…");
+  addHeard(code,id);clearInterval(iv);
+  await new Promise(r=>setTimeout(r,600));
+  $("call").style.opacity=0;setTimeout(()=>{$("call").hidden=true;$("callTime").textContent="0:00"},500);
+  lock=false;setBgm(.12);updateRemain();
+}
+
+// 球面の上の あるき
+function moveHero(dt){
+  const up=pos.clone().normalize();
+  camBack.addScaledVector(up,-camBack.dot(up)).normalize();
+  if(keys.has("q"))camBack.applyAxisAngle(up,dt*1.8);
+  if(keys.has("e"))camBack.applyAxisAngle(up,-dt*1.8);
+  const camFwd=camBack.clone().negate(),camRight=V3().crossVectors(camFwd,up).normalize();
   let ix=0,iz=0;
   if(keys.has("arrowleft")||keys.has("a"))ix-=1;if(keys.has("arrowright")||keys.has("d"))ix+=1;
   if(keys.has("arrowup")||keys.has("w"))iz-=1;if(keys.has("arrowdown")||keys.has("s"))iz+=1;
-  ix+=stick.dx;iz+=stick.dy;
-  const l=Math.hypot(ix,iz);if(l>1){ix/=l;iz/=l}
-  const sp=6.2;
-  vel.x+=(ix*sp-vel.x)*Math.min(1,dt*14);vel.z+=(iz*sp-vel.z)*Math.min(1,dt*14);
-  pos.x+=vel.x*dt;pos.z+=vel.z*dt;
-  // ぶつかり
-  const pr=.45;
-  for(const c of world.colliders){const dx=pos.x-c.x,dz=pos.z-c.z,d=Math.hypot(dx,dz),m=c.r+pr;if(d<m&&d>1e-4){pos.x=c.x+dx/d*m;pos.z=c.z+dz/d*m}}
-  const R=world.R-1,d0=Math.hypot(pos.x,pos.z);if(d0>R){pos.x*=R/d0;pos.z*=R/d0}
-  const spd=Math.hypot(vel.x,vel.z);
-  if(spd>.4){const a=Math.atan2(vel.x,vel.z);let df=a-face;while(df>Math.PI)df-=Math.PI*2;while(df<-Math.PI)df+=Math.PI*2;face+=df*Math.min(1,dt*12)}
+  ix+=stick.dx;iz+=stick.dy;const l=Math.hypot(ix,iz);if(l>1){ix/=l;iz/=l}
+  const sp=(swingT>=0?2:6.2);
+  const want=camRight.clone().multiplyScalar(ix*sp).addScaledVector(camBack,iz*sp);
+  vel.lerp(want,Math.min(1,dt*12));vel.addScaledVector(up,-vel.dot(up));
+  pos.addScaledVector(vel,dt);
+  // 地面に合わせる＋ぶつかり
+  let d=pos.clone().normalize();
+  const pr=.5;
+  for(const c of P.colliders){
+    const ang=Math.acos(Math.min(1,d.dot(c.d))),need=(c.r+pr)/PR;
+    if(ang<need&&ang>1e-5){const dir=d.clone().addScaledVector(c.d,-d.dot(c.d)).normalize();d=c.d.clone().multiplyScalar(Math.cos(need)).addScaledVector(dir,Math.sin(need))}
+  }
+  {const ang=Math.acos(Math.min(1,d.dot(P.pondD))),need=3.3/PR;   // 池には入らない
+   if(ang<need){const dir=d.clone().addScaledVector(P.pondD,-d.dot(P.pondD)).normalize();d=P.pondD.clone().multiplyScalar(Math.cos(need)).addScaledVector(dir,Math.sin(need))}}
+  pos.copy(P.surf(d));
+  const nup=pos.clone().normalize();
+  const spd=vel.length();
+  if(spd>.4){const t=vel.clone().addScaledVector(nup,-vel.dot(nup)).normalize();fwd.lerp(t,Math.min(1,dt*12))}
+  fwd.addScaledVector(nup,-fwd.dot(nup)).normalize();
+  // 体の向き
+  const right=V3().crossVectors(nup,fwd).normalize();
+  hero.position.copy(pos);hero.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right,nup,fwd));
   walkPh+=spd*dt*2.2;
   if(spd>1.5){stepT-=dt;if(stepT<0){footstep();stepT=.3}}
-  kid.position.copy(pos);kid.rotation.y=face;
-  const u=kid.userData,sw=Math.sin(walkPh*Math.PI)*Math.min(1,spd/4);
-  u.body.position.y=Math.abs(sw)*.12;u.legs[0].position.z=sw*.18;u.legs[1].position.z=-sw*.18;u.arms[0].rotation.x=-sw*.7;u.arms[1].rotation.x=sw*.7;
-  // 近くのモノ
-  let best=null,bd=1e9;
-  for(const it of world.items){const d=Math.hypot(it.x-pos.x,it.z-pos.z)-it.r;if(d<1.4&&d<bd){bd=d;best=it}}
-  if(best!==near){near=best;
-    if(near){$("prompt").innerHTML=`${near.name}を しらべる ${isTouch?"":"<kbd>スペース</kbd>"}`;$("prompt").hidden=isTouch;$("act").hidden=!isTouch;sfx.tap()}
-    else{$("prompt").hidden=true;$("act").hidden=true}}
-  if(near){const b=itemBox(near);bubble.position.set(near.x,b.max.y+1,near.z);bubble.visible=true}else bubble.visible=false;
+  const u=hero.userData,sw=Math.sin(walkPh*Math.PI)*Math.min(1,spd/4);
+  u.body.position.y=Math.abs(sw)*.12;u.legs[0].position.z=sw*.18;u.legs[1].position.z=-sw*.18;u.arms[0].rotation.x=-sw*.7;
+  // ハンマー
+  if(swingT>=0){
+    swingT+=dt;const a=hammerAngle(swingT);
+    if(!hitDone&&swingT>=SW_UP+SW_DOWN){hitDone=true;impact()}
+    if(a===null){swingT=-1;u.hammer.rotation.x=REST}else u.hammer.rotation.x=a;
+    u.hammer.rotation.z+=(0-u.hammer.rotation.z)*Math.min(1,dt*30);
+  }else{u.hammer.rotation.x=REST+Math.sin(walkPh*Math.PI)*.08;u.hammer.rotation.z+=(-1.15-u.hammer.rotation.z)*Math.min(1,dt*8)}
 }
-
-// しらべる
-async function examine(it){
-  const h=getHeard(code);
-  const vs=notes.filter(n=>n.item===it.idx).sort((a,b)=>(h.has(a.id)?1:0)-(h.has(b.id)?1:0));
-  ensureAudio();
-  // ぴょこっと揺らす
-  it.obj.userData.bump=1;
-  if(!vs.length){sfx.none();toast(`${it.name}だ。<br><small>…なにも きこえない</small>`);return}
-  lock=true;keys.clear();endStick();sfx.find();$("prompt").hidden=true;$("act").hidden=true;
-  await new Promise(r=>setTimeout(r,450));
-  setBgm(0);
-  $("callWho").textContent=`${it.name}から 声が きこえる…`;$("call").style.opacity=0;$("call").hidden=false;requestAnimationFrame(()=>$("call").style.opacity=1);
-  let stopAll=false;$("callStop").onclick=()=>{stopAll=true;if(current)current.stop()};
-  const t0=performance.now();const iv=setInterval(()=>{const s=Math.floor((performance.now()-t0)/1000);$("callTime").textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`},250);
-  await new Promise(r=>setTimeout(r,800));
-  for(let i=0;i<vs.length&&!stopAll;i++){
-    const v=vs[i];$("callCnt").textContent=vs.length>1?`${i+1} / ${vs.length}`:"";
-    let u=voiceCache.get(v.id);
-    if(!u){try{u=await store.loadVoice(code,v.id);voiceCache.set(v.id,u)}catch(e){continue}}
-    await new Promise(r=>playRight(decodeVoice(u),r));
-    addHeard(code,v.id);
-    if(i<vs.length-1)await new Promise(r=>setTimeout(r,700));
+const camPos=V3(),camUp=V3(0,1,0);
+function listenCamera(dt){
+  const up=pos.clone().normalize();
+  const want=pos.clone().addScaledVector(up,12).addScaledVector(camBack,9);
+  camPos.lerp(want,Math.min(1,dt*5));camUp.lerp(up,Math.min(1,dt*5)).normalize();
+  camera.position.copy(camPos);
+  if(shake>0){shake=Math.max(0,shake-dt);camera.position.add(V3(Math.random()-.5,Math.random()-.5,Math.random()-.5).multiplyScalar(shake*.8))}
+  camera.up.copy(camUp);camera.lookAt(pos.clone().addScaledVector(up,1));
+  hemi.position.copy(up);
+  const right=V3().crossVectors(camBack.clone().negate(),up);
+  sun.position.copy(pos).addScaledVector(up,30).addScaledVector(right,-12).addScaledVector(camBack,10);sun.target.position.copy(pos);
+  rim.position.copy(pos).addScaledVector(camBack,-20).addScaledVector(up,5);rim.target.position.copy(pos);
+  // 手前の木が 子どもを隠したら 透ける
+  const seg0=camera.position,seg1=pos.clone().addScaledVector(up,1),sv=seg1.clone().sub(seg0),sl=sv.lengthSq();
+  for(const t of P.trees){
+    const top=t.d.clone().multiplyScalar(PR+P.H(t.d)+(t.big?6:2.8));
+    const k=Math.max(0,Math.min(1,top.clone().sub(seg0).dot(sv)/sl));
+    const dist=seg0.clone().addScaledVector(sv,k).distanceTo(top);
+    const want=dist<(t.big?5:2.8)&&k>.2&&k<.97?.25:1;
+    t.o=t.o??1;
+    if(Math.abs(t.o-want)>.01){t.o+=(want-t.o)*Math.min(1,dt*8);for(const m of t.obj.userData.mats){m.opacity=t.o;m.depthWrite=t.o>.95}}
   }
-  clearInterval(iv);
-  await new Promise(r=>setTimeout(r,600));
-  $("call").style.opacity=0;setTimeout(()=>{$("call").hidden=true;$("callTime").textContent="0:00"},500);
-  lock=false;setBgm(.12);updateRemain();near=null;
 }
 
-/* ================= 録音側 ================= */
-let pending=[];               // {item, pcm}
-const badges=new Map();       // item idx → sprite
-function badgeSprite(n){
-  const c=document.createElement("canvas");c.width=c.height=128;const g=c.getContext("2d");
-  g.fillStyle="#ef4b4b";g.strokeStyle="#3b2f36";g.lineWidth=8;g.beginPath();g.arc(64,60,46,0,7);g.fill();g.stroke();
-  // マイクの絵
-  const ox=n>1?-14:0;
-  g.fillStyle="#fff";g.beginPath();g.roundRect(52+ox,30,24,38,12);g.fill();
-  g.strokeStyle="#fff";g.lineWidth=6;g.beginPath();g.arc(64+ox,52,20,0.15*Math.PI,0.85*Math.PI);g.stroke();
-  g.beginPath();g.moveTo(64+ox,72);g.lineTo(64+ox,86);g.moveTo(54+ox,88);g.lineTo(74+ox,88);g.stroke();
-  if(n>1){g.font="900 36px sans-serif";g.textAlign="center";g.textBaseline="middle";g.fillText(n,90,62)}
-  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,transparent:true}));s.scale.set(1.2,1.2,1);s.renderOrder=10;return s;
-}
-function refreshBadges(){
-  for(const s of badges.values()){scene.remove(s);s.material.map.dispose();s.material.dispose()}badges.clear();
-  const cnt={};pending.forEach(p=>cnt[p.item]=(cnt[p.item]||0)+1);
-  for(const k in cnt){const it=world.items.find(i=>i.idx===+k);if(!it)continue;const s=badgeSprite(cnt[k]);const b=itemBox(it);s.position.set(it.x,b.max.y+1.1,it.z);scene.add(s);badges.set(+k,s)}
-  $("saveBtn").disabled=!pending.length;$("saveBtn").textContent=pending.length?`終了して保存（${pending.length}）`:"終了して保存";
-}
+
+/* ================= 録音側：星を回して、好きな場所に かくす ================= */
+let pending=[];          // {pcm,p,n,cr}
+let zoom=1,recQ=new THREE.Quaternion(),spinV={x:0,y:0};
+const ghost=(()=>{const g=makeCrystal(0,true);g.visible=false;scene.add(g);return g})();
+let ghostScreen=null;    // ポインターの画面位置
+let tempCrystal=null,tempSpot=null;
+
 async function startRecFromUrl(c){
-  code=c;$("title").hidden=true;$("ver").hidden=true;
-  $("loading").hidden=false;
+  code=c;$("title").hidden=true;$("ver").hidden=true;$("loading").hidden=false;
   let w=null;try{w=await store.getWorld(c)}catch(e){}
   $("loading").hidden=true;
-  loadWorld(c);zoom=1.15;camT.set(0,0,0);
+  loadPlanet(c);mode="recintro";
   $("recIntro").hidden=false;
   if(!w){$("introName").textContent="ワールドが 見つからなかった";$("introName2").textContent="";$("introGo").hidden=true;$("introErr").textContent="URLが まちがっているかも。送ってくれた人に 確認してね";$("introErr").hidden=false;return}
-  wname=w.name;$("introName").textContent=`${wname} の ワールド`;$("introName2").textContent=wname;
+  wname=w.name;$("introName").textContent=`${wname} の ほし`;$("introName2").textContent=wname;
+  // ほかの人が かくした場所（うすく）
+  try{const ns=await store.listNotes(c);for(const nt of ns){const s=noteSpot(nt);addCrystal(s.p,s.n,hashStr(nt.id),{dim:true,id:nt.id})}}catch(e){}
 }
-$("introGo").onclick=()=>{ensureAudio();sfx.open();$("recIntro").hidden=true;mode="rec";$("recHud").hidden=false;setBgm(.1);refreshBadges();
-  setTimeout(()=>toast("ドラッグで 見まわして、<br>モノを タップしてね",3000),400)};
+$("introGo").onclick=()=>{ensureAudio();sfx.open();$("recIntro").hidden=true;mode="rec";$("recHud").hidden=false;setBgm(.1);refreshSave();
+  setShadowBox(20);setTimeout(()=>toast("ドラッグで 星を まわして、<br>かくしたい場所を タップしてね",3200),400)};
 
-// ドラッグで平行移動・タップでえらぶ
-const ray=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
-function groundAt(x,y){const v=new THREE.Vector2(x/innerWidth*2-1,-(y/innerHeight)*2+1);ray.setFromCamera(v,camera);const p=new THREE.Vector3();return ray.ray.intersectPlane(plane,p)?p:null}
-function pickItem(x,y){
-  const v=new THREE.Vector2(x/innerWidth*2-1,-(y/innerHeight)*2+1);ray.setFromCamera(v,camera);
-  let best=null,bd=1e9;
-  for(const it of world.items){const h=ray.intersectObject(it.obj,true);if(h.length&&h[0].distance<bd){bd=h[0].distance;best=it}}
-  if(best)return best;
-  // 小さいモノは、近くを押してもOK
-  const g=groundAt(x,y);if(!g)return null;
-  for(const it of world.items){const d=Math.hypot(it.x-g.x,it.z-g.z);if(d<it.r+.6&&d<bd){bd=d;best=it}}
-  return best;
+const ray=new THREE.Raycaster();
+function ndc(x,y){return new THREE.Vector2(x/innerWidth*2-1,-(y/innerHeight)*2+1)}
+// 地面や木・岩など、星の表面に当たった場所と向き
+function hitSurface(x,y){
+  ray.setFromCamera(ndc(x,y),camera);
+  const h=ray.intersectObject(P.world,true)[0];if(!h)return null;
+  const radial=h.point.clone().normalize();
+  let n=h.face?h.face.normal.clone().transformDirection(h.object.matrixWorld):radial.clone();
+  if(n.dot(ray.ray.direction)>0)n.negate();
+  n.lerp(radial,.35).normalize();
+  return{point:h.point,n};
 }
-const ptrs=new Map();let dragStart=null,moved=0,pinch0=0,zoom0=1,hover=null;
+function hitPending(x,y){
+  ray.setFromCamera(ndc(x,y),camera);
+  const objs=crystalList.filter(e=>e.pending).map(e=>e.obj);
+  const h=ray.intersectObjects(objs,true)[0];if(!h)return null;
+  return crystalList.find(e=>{let o=h.object;while(o){if(o===e.obj)return true;o=o.parent}return false});
+}
+const toLocal=(pt,n)=>{const inv=P.group.quaternion.clone().invert();return{p:P.group.worldToLocal(pt.clone()),n:n.clone().applyQuaternion(inv)}};
+
+const ptrs=new Map();let moved=0,pinch0=0,zoom0=1,lastMove=null;
 canvas.addEventListener("pointerdown",e=>{
   if(mode!=="rec")return;canvas.setPointerCapture(e.pointerId);
   ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(ptrs.size===1){dragStart={g:groundAt(e.clientX,e.clientY),t:camT.clone()};moved=0}
+  if(ptrs.size===1){moved=0;spinV.x=spinV.y=0;lastMove=performance.now()}
   if(ptrs.size===2){const[a,b]=[...ptrs.values()];pinch0=Math.hypot(a.x-b.x,a.y-b.y);zoom0=zoom;moved=99}
+  if(isTouch)ghostScreen={x:e.clientX,y:e.clientY};
 });
 canvas.addEventListener("pointermove",e=>{
   if(mode!=="rec")return;
-  if(!ptrs.has(e.pointerId)){if(!isTouch){const it=pickItem(e.clientX,e.clientY);hover=it;canvas.style.cursor=it?"pointer":"grab"}return}
-  const p=ptrs.get(e.pointerId);moved+=Math.abs(e.clientX-p.x)+Math.abs(e.clientY-p.y);p.x=e.clientX;p.y=e.clientY;
-  if(ptrs.size===2){const[a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);zoom=THREE.MathUtils.clamp(zoom0*pinch0/Math.max(1,d),.55,1.8);return}
-  if(dragStart&&dragStart.g&&moved>6){
-    // 指の下の地面が、指についてくるように
-    placeCamera();const g=groundAt(e.clientX,e.clientY);if(!g)return;
-    camT.add(dragStart.g.clone().sub(g));camT.y=0;
-    const R=world.R;const d=Math.hypot(camT.x,camT.z);if(d>R){camT.x*=R/d;camT.z*=R/d}
+  if(!ptrs.has(e.pointerId)){ghostScreen={x:e.clientX,y:e.clientY};return}
+  const p=ptrs.get(e.pointerId);const dx=e.clientX-p.x,dy=e.clientY-p.y;moved+=Math.abs(dx)+Math.abs(dy);p.x=e.clientX;p.y=e.clientY;
+  if(ptrs.size===2){const[a,b]=[...ptrs.values()];zoom=THREE.MathUtils.clamp(zoom0*pinch0/Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),.45,1.4);return}
+  if(moved>6){
+    const k=.0055*zoom;rotatePlanet(dx*k,dy*k);
+    const now=performance.now(),dtm=Math.max(8,now-lastMove)/1000;lastMove=now;spinV.x=dx*k/dtm;spinV.y=dy*k/dtm;
   }
+  if(isTouch)ghostScreen={x:e.clientX,y:e.clientY};
 });
 const ptrUp=e=>{
   if(mode!=="rec"||!ptrs.has(e.pointerId))return;
   const single=ptrs.size===1;ptrs.delete(e.pointerId);
-  if(single&&moved<8){const it=pickItem(e.clientX,e.clientY);if(it)openRec(it)}
-  if(!ptrs.size)dragStart=null;
+  if(single&&moved<8){spinV.x=spinV.y=0;tapAt(e.clientX,e.clientY)}
+  if(performance.now()-lastMove>80){spinV.x=spinV.y=0}
 };
 canvas.addEventListener("pointerup",ptrUp);canvas.addEventListener("pointercancel",ptrUp);
-canvas.addEventListener("wheel",e=>{if(mode!=="rec")return;e.preventDefault();zoom=THREE.MathUtils.clamp(zoom*Math.exp(e.deltaY*.001),.55,1.8)},{passive:false});
-$("zIn").onclick=()=>zoom=Math.max(.55,zoom/1.2);$("zOut").onclick=()=>zoom=Math.min(1.8,zoom*1.2);
+canvas.addEventListener("pointerleave",()=>{if(!isTouch&&mode==="rec")ghostScreen=null});
+canvas.addEventListener("wheel",e=>{if(mode!=="rec")return;e.preventDefault();zoom=THREE.MathUtils.clamp(zoom*Math.exp(e.deltaY*.001),.45,1.4)},{passive:false});
+$("zIn").onclick=()=>zoom=Math.max(.45,zoom/1.2);$("zOut").onclick=()=>zoom=Math.min(1.4,zoom*1.2);
+function rotatePlanet(ax,ay){
+  const qy=new THREE.Quaternion().setFromAxisAngle(Y,ax),qx=new THREE.Quaternion().setFromAxisAngle(V3(1,0,0),ay);
+  P.group.quaternion.premultiply(qy).premultiply(qx);
+}
+function tapAt(x,y){
+  const pc=hitPending(x,y);
+  if(pc){openDel(pc);return}
+  const h=hitSurface(x,y);if(!h)return;
+  const s=toLocal(h.point,h.n);
+  tempSpot=s;tempCrystal=addCrystal(s.p,s.n,pending.length+crystalList.length,{pending:true,temp:true});
+  openRec();
+}
+function updateGhost(){
+  if(mode!=="rec"||!ghostScreen||!$("rec").hidden){ghost.visible=false;return}
+  const h=hitSurface(ghostScreen.x,ghostScreen.y);
+  if(!h){ghost.visible=false;return}
+  ghost.visible=true;ghost.position.copy(h.point);ghost.quaternion.setFromUnitVectors(Y,h.n);
+  ghost.children[0].rotation.y=time;
+}
+function refreshSave(){$("saveBtn").disabled=!pending.length;$("saveBtn").textContent=pending.length?`終了して保存（${pending.length}）`:"終了して保存"}
+// クリスタルを けす
+let delTarget=null;
+function openDel(e){delTarget=e;sfx.tap();$("del").hidden=false}
+$("delYes").onclick=()=>{if(delTarget){removeCrystal(delTarget);pending=pending.filter(p=>p.cr!==delTarget);refreshSave();sfx.none()}delTarget=null;$("del").hidden=true};
+$("delNo").onclick=()=>{delTarget=null;$("del").hidden=true;sfx.tap()};
 
-// ヒント（{n}=プレイヤーの名前、{i}=モノの名前）
+// ヒント（{n}=プレイヤーの名前）
 const HINTS=[
   "{n}に 感謝してること、言っちゃおう","{n}に 怒ってること、ぶっちゃけて","もしもし{n}？ オレだよオレ！","{n}の 実はすごいと思ってるところ",
   "{n}、あのときは ごめん…","{n}に ちょっと嫉妬してること","{n}、これ 全部 食べて！","{n}を お守りします。ナイトとして","{n}の 心臓に なったつもりで 話しかけて",
@@ -424,28 +587,23 @@ const HINTS=[
   "{n}のこと、ほんとは どう思ってる？","最強の力を 手に入れた！ {n}に 一言","草に なっちゃった。{n}に 話しかけて","一回だけ {n}に ガチギレして",
   "キチゲ 解放！","カッコつけて {n}に 決めゼリフ","{n}との 昔の思い出を ひとつ","最近の 近況報告","ドッキリ！ {n}を おどろかせて",
   "{n}を 育てるつもりで 声かけて","{n}と あいつを 仲直りさせて","{n}と 共通の話題で 笑わせて","使い捨ての 爆弾です。3、2、1…",
-  "隙あらば {n}を 叩く音","{n}の 頭を なでる（なでる音でもOK）","元気出せ！ {n}を 最強にする 応援","{i}に なりきって {n}に 話しかけて",
-  "{i}の 中に とじこめられた！ {n}、たすけて","{i}を 見つけた{n}に ひとこと","{n}の 未来に 言っておきたいこと","{n}の モノマネ","{n}に 内心 思ってることを さらっと",
-  "{n}に ありがとう を 3回 ちがう言い方で",
+  "隙あらば {n}を 叩く音","{n}の 頭を なでる（なでる音でもOK）","元気出せ！ {n}を 最強にする 応援","この場所に 住んでる 生きものに なりきって",
+  "クリスタルに とじこめられた！ {n}、たすけて","ハンマーで わられた！ {n}に ひとこと","{n}の 未来に 言っておきたいこと","{n}の モノマネ","{n}に 内心 思ってることを さらっと",
+  "{n}に ありがとう を 3回 ちがう言い方で","ここで {n}を 待ってた人 として 話して",
 ];
-let hintUsed=new Set(),recItem=null;
+let hintUsed=new Set();
 function nextHint(){
   if(hintUsed.size>=HINTS.length)hintUsed.clear();
   let i;do{i=Math.floor(Math.random()*HINTS.length)}while(hintUsed.has(i));hintUsed.add(i);
-  $("hintTx").textContent=HINTS[i].replaceAll("{n}",wname).replaceAll("{i}",recItem?recItem.name:"これ");
+  $("hintTx").textContent=HINTS[i].replaceAll("{n}",wname);
 }
 $("hintNext").onclick=()=>{sfx.tap();nextHint()};
 
 let recorder=null,chunks=[],recT0=0,recTimer=0,recBuffer=null;
 function setRecState(s){$("recStart").hidden=s!=="idle";$("recStop").hidden=s!=="rec";$("recDone").hidden=s!=="done";$("meter").hidden=s!=="rec"}
-function renderPend(){
-  const n=pending.filter(p=>p.item===recItem.idx).length;
-  $("recPend").innerHTML=n?`このモノには もう <b>${n}</b>個 かくしてあるよ <button id="undoOne">さいごの1つを けす</button>`:"";
-  if(n)$("undoOne").onclick=()=>{const k=pending.map(p=>p.item).lastIndexOf(recItem.idx);if(k>=0)pending.splice(k,1);refreshBadges();renderPend();sfx.tap()};
-}
-function openRec(it){
-  ensureAudio();sfx.open();recItem=it;it.obj.userData.bump=1;
-  $("recItem").textContent=`${it.name}に 声を かくす`;renderPend();
+function openRec(){
+  ensureAudio();sfx.open();
+  $("recItem").textContent="ここに 声を かくす";$("recPend").innerHTML="";
   $("recTime").textContent=`0.0 / ${MAXSEC} びょう`;$("meterFill").style.width="0";$("micErr").hidden=true;recBuffer=null;setRecState("idle");
   nextHint();$("rec").hidden=false;setBgm(0);
 }
@@ -473,22 +631,26 @@ $("recStop").onclick=()=>{if(recorder&&recorder.state==="recording")recorder.sto
 $("recPlay").onclick=()=>{ensureAudio();if(recBuffer)playPlain(recBuffer)};
 $("recRetry").onclick=()=>{recBuffer=null;$("recTime").textContent=`0.0 / ${MAXSEC} びょう`;setRecState("idle")};
 $("recOk").onclick=()=>{
-  if(!recBuffer)return;
-  pending.push({item:recItem.idx,pcm:encodeVoice(recBuffer)});
-  sfx.save();closeRec();refreshBadges();
-  toast(`${recItem.name}に 声を かくした！`);
+  if(!recBuffer||!tempCrystal)return;
+  tempCrystal.temp=false;
+  pending.push({pcm:encodeVoice(recBuffer),p:[tempSpot.p.x,tempSpot.p.y,tempSpot.p.z],n:[tempSpot.n.x,tempSpot.n.y,tempSpot.n.z],cr:tempCrystal});
+  tempCrystal=null;sfx.save();closeRec();refreshSave();
+  toast("ここに 声を かくした！<br><small>クリスタルを タップすると けせるよ</small>");
 };
 function closeRec(){
   if(previewSrc)try{previewSrc.stop()}catch(e){}
   if(recorder&&recorder.state==="recording"){recorder.onstop=null;recorder.stop();clearInterval(recTimer)}
   releaseMic();$("rec").hidden=true;setBgm(.1);
+  if(tempCrystal){removeCrystal(tempCrystal);tempCrystal=null}
 }
 $("recClose").onclick=()=>{sfx.tap();closeRec()};
 $("saveBtn").onclick=async()=>{
   if(!pending.length)return;
   $("loading").hidden=false;$("loading").textContent="保存しています…";
   try{await store.saveVoices(code,pending,(d,n)=>$("loading").textContent=`保存しています… ${d}/${n}`);
-    pending=[];refreshBadges();$("loading").hidden=true;sfx.save();$("savedName").textContent=wname;$("saved").hidden=false}
+    // 保存したものは うすい表示に
+    for(const v of pending){const e=v.cr;removeCrystal(e);addCrystal(e.p,e.n,e.seed,{dim:true,id:v.id})}
+    pending=[];refreshSave();$("loading").hidden=true;sfx.save();$("savedName").textContent=wname;$("saved").hidden=false}
   catch(e){console.error(e);$("loading").hidden=true;toast("保存できなかった…<br><small>"+(e.message||e)+"</small>",4500)}
 };
 $("savedMore").onclick=()=>{$("saved").hidden=true;sfx.tap()};
@@ -499,34 +661,37 @@ let last=performance.now(),time=0;
 function loop(now){
   requestAnimationFrame(loop);
   const dt=Math.min(.05,(now-last)/1000);last=now;time+=dt;
-  if(mode==="title"){
-    const a=time*.05;camT.set(Math.cos(a)*8,0,Math.sin(a)*8);
-  }else if(mode==="listen"&&world&&kid){
-    if(!lock&&!paused)moveKid(dt);
-    camT.lerp(pos,Math.min(1,dt*5));
-    // 手前の木が 子どもを隠したら 透ける
-    for(const t of world.trees){const dx=t.x-pos.x,dz=t.z-pos.z;const want=(dz>-.5&&dz<7.5&&Math.abs(dx)<3.6)?.28:1;
-      if(Math.abs(t.o-want)>.01){t.o+=(want-t.o)*Math.min(1,dt*8);for(const m of t.obj.userData.mats){m.opacity=t.o;m.depthWrite=t.o>.95}}}
+  if(mode==="title"||mode==="recintro"){
+    P.group.rotation.y+=dt*.08;
+    const d=fitDist(PR+5)*(mode==="title"?1.15:1);
+    camera.up.set(0,1,0);camera.position.set(0,d*.18,d);camera.lookAt(0,mode==="title"?-2:0,0);
+    orbitLights();
+  }else if(mode==="rec"){
+    if(!ptrs.size&&(Math.abs(spinV.x)+Math.abs(spinV.y))>.001){rotatePlanet(spinV.x*dt,spinV.y*dt);spinV.x*=Math.exp(-3*dt);spinV.y*=Math.exp(-3*dt)}
+    const d=fitDist(PR+5)*zoom;
+    camera.up.set(0,1,0);camera.position.set(0,0,d);camera.lookAt(0,0,0);
+    orbitLights();updateGhost();
+  }else if(mode==="listen"&&hero){
+    if(!lock&&!paused)moveHero(dt);
+    listenCamera(dt);
   }
-  // しらべた／えらんだモノが ぴょこっと
-  if(world)for(const it of world.items){const u=it.obj.userData;
-    const target=(mode==="rec"&&hover===it)?1.06:1;
-    if(u.bump){u.bump=Math.max(0,u.bump-dt*2.5);const s=1+Math.sin((1-u.bump)*Math.PI*3)*u.bump*.12;it.obj.scale.set(s,1/s,s)}
-    else{const s=it.obj.scale.x+(target-it.obj.scale.x)*Math.min(1,dt*10);it.obj.scale.setScalar(s)}}
-  if(bubble.visible)bubble.position.y+=Math.sin(time*5)*.004;
-  for(const s of badges.values())s.material.rotation=Math.sin(time*3)*.08;
-  // 声に合わせて右側が光る
+  animCrystals(dt);animBits(dt);
   if(playAnalyser){const a=new Uint8Array(playAnalyser.fftSize);playAnalyser.getByteTimeDomainData(a);let s=0;for(const v of a)s+=(v-128)*(v-128);$("glow").style.opacity=Math.min(1,Math.sqrt(s/a.length)/30)}
   else $("glow").style.opacity=0;
   if(micAnalyser&&!$("rec").hidden){const a=new Uint8Array(micAnalyser.fftSize);micAnalyser.getByteTimeDomainData(a);let s=0;for(const v of a)s+=(v-128)*(v-128);$("meterFill").style.width=Math.min(100,Math.sqrt(s/a.length)*3)+"%"}
-  placeCamera();
   renderer.render(scene,camera);
+}
+function orbitLights(){
+  hemi.position.set(0,1,0);
+  sun.position.set(-18,26,34);sun.target.position.set(0,0,0);
+  rim.position.set(20,-6,-30);rim.target.position.set(0,0,0);
 }
 
 /* ================= はじまり ================= */
 const qs=new URLSearchParams(location.search);
 const recCode=(qs.get("w")||"").toUpperCase();
+setShadowBox(20);
 if(recCode){startRecFromUrl(recCode)}else{showTitle()}
 if(!db)setTimeout(()=>toast("Firebaseの設定がないので、<br>この端末の中だけに 保存します（ためし用）",3500),700);
 requestAnimationFrame(loop);
-window.__tb={camera,get world(){return world},get notes(){return notes},get pending(){return pending},openRec,examine,get pos(){return pos},store};
+window.__tb={camera,get fwd(){return fwd},get P(){return P},get notes(){return notes},get pending(){return pending},get pos(){return pos},get crystals(){return crystalList},store,swing,tapAt,get mode(){return mode}};

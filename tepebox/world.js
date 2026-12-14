@@ -10,7 +10,7 @@ export function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=
 
 // ---------- 素材 ----------
 const MATS=new Map();
-function mat(c,o={}){
+export function mat(c,o={}){
   const k=c+JSON.stringify(o);
   if(!MATS.has(k))MATS.set(k,new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.62,metalness:0},o)));
   return MATS.get(k);
@@ -114,7 +114,7 @@ function groundTexture(R,paths,rand){
 
 // ---------- 木・しげみ・石垣・お城 ----------
 const LEAF=["#d9566e","#c4486a","#e8789a","#9a4a8a","#7a5ab0","#e88a5a","#5fae6a"];
-function tree(rand,s=1){
+export function tree(rand,s=1){
   const g=new THREE.Group();
   const h=2.2*s+rand()*1.2*s;
   const tr=cyl(.18*s,.3*s,h,"#6b4a3a",0,h/2,0,8);tr.rotation.z=(rand()-.5)*.15;g.add(tr);
@@ -131,17 +131,17 @@ function tree(rand,s=1){
   }
   return g;
 }
-function bush(rand,s=1){
+export function bush(rand,s=1){
   const g=new THREE.Group();const c=["#8a3a6a","#a8456e","#5f9a4a","#7a4a9a"][Math.floor(rand()*4)];
   for(let i=0;i<3+Math.floor(rand()*3);i++){const r=(.5+rand()*.5)*s,a=rand()*6.28,d=rand()*.7*s;
     const m=new THREE.Mesh(new THREE.IcosahedronGeometry(r,1),flat(c));m.position.set(Math.cos(a)*d,r*.7,Math.sin(a)*d);m.castShadow=true;g.add(m)}
   return g;
 }
-function flower(rand){
+export function flower(rand){
   const g=new THREE.Group();const c=["#fff","#ffd34e","#f29bb4","#8a6fd6"][Math.floor(rand()*4)];
   g.add(cyl(.02,.02,.3,"#4f9a4a",0,.15,0,4));const h=new THREE.Mesh(new THREE.SphereGeometry(.09,8,6),mat(c));h.position.y=.32;g.add(h);return g;
 }
-function wall(len,rand){
+export function wall(len,rand){
   const g=new THREE.Group();const h=1.1+rand()*.9;
   for(let y=0;y<h;y+=.42){
     for(let x=-len/2;x<len/2;x+=.9){
@@ -153,7 +153,7 @@ function wall(len,rand){
   }
   return g;
 }
-function castle(){
+export function castle(){
   const g=new THREE.Group();
   const brick="#f0a066",brick2="#f6c08a";
   g.add(box(3.6,7,3.6,brick,0,3.5,0));
@@ -266,3 +266,4 @@ export function makeKid(){
   g.scale.setScalar(1.3);
   return g;
 }
+export {sph,cyl,box,cap,cone,mesh,rbox};

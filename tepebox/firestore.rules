@@ -33,12 +33,13 @@ service cloud.firestore {
         && request.resource.data.name.size() <= 20;
       allow update, delete: if false;
 
-      // 声の一覧（どのモノに入っているか だけ。軽い）
+      // 声の一覧（星のどこに かくしたか だけ。軽い）
       match /notes/{vid} {
         allow get, list: if true;
-        allow create: if request.resource.data.keys().hasOnly(['item', 'createdAt'])
-          && request.resource.data.item is int
-          && request.resource.data.item >= 0 && request.resource.data.item < 64;
+        allow create: if request.resource.data.keys().hasOnly(['p', 'n', 'item', 'createdAt'])
+          && (!('p' in request.resource.data) || (request.resource.data.p is list && request.resource.data.p.size() == 3))
+          && (!('n' in request.resource.data) || (request.resource.data.n is list && request.resource.data.n.size() == 3))
+          && (!('item' in request.resource.data) || request.resource.data.item is int);
         allow update, delete: if false;
       }
       // 声のデータ本体（30秒で約480KB）
@@ -47,8 +48,7 @@ service cloud.firestore {
         allow list: if false;
         allow create: if request.resource.data.keys().hasOnly(['pcm', 'item'])
           && request.resource.data.pcm is bytes
-          && request.resource.data.pcm.size() < 600000
-          && request.resource.data.item is int;
+          && request.resource.data.pcm.size() < 600000;
         allow update, delete: if false;
       }
     }

@@ -130,7 +130,7 @@ input.code{letter-spacing:.3em;text-transform:uppercase}
 <div id="title">
   <div class="panel">
     <div class="logo"><span style="--c:#ef4b4b;--r:-6deg">T</span><span style="--c:#ffcf4a;--r:4deg">e</span><span style="--c:#3fa7f0;--r:-3deg">p</span><span style="--c:#5fbf6a;--r:5deg">e</span><span style="--c:#f58fb0;--r:-4deg">B</span><span style="--c:#ffcf4a;--r:3deg">o</span><span style="--c:#ef4b4b;--r:-5deg">x</span></div>
-    <div class="sub">ともだちの声が かくれている せかい</div>
+    <div class="sub">ともだちの声が かくれている ちいさな ほし</div>
 
     <div id="pHome">
       <button class="big red" id="bCreate">自分のワールドを つくる</button>
@@ -179,8 +179,8 @@ input.code{letter-spacing:.3em;text-transform:uppercase}
   <div class="card">
     <div class="logo" style="font-size:30px"><span style="--c:#ef4b4b;--r:-6deg">T</span><span style="--c:#ffcf4a;--r:4deg">e</span><span style="--c:#3fa7f0;--r:-3deg">p</span><span style="--c:#5fbf6a;--r:5deg">e</span><span style="--c:#f58fb0;--r:-4deg">B</span><span style="--c:#ffcf4a;--r:3deg">o</span><span style="--c:#ef4b4b;--r:-5deg">x</span></div>
     <h2 id="introName" style="margin-top:10px"></h2>
-    <p class="small" style="font-size:14px;line-height:1.8">ワールドの中の いろんなモノに、<br>あなたの声を かくしてね。<br><b id="introName2"></b> が歩きまわって 見つけるよ。</p>
-    <p class="small">ドラッグで 見まわして、モノを タップすると 録音できる</p>
+    <p class="small" style="font-size:14px;line-height:1.8">この ほしの 好きな場所に、<br>あなたの声を クリスタルにして かくしてね。<br><b id="introName2"></b> が ハンマーで わって 見つけるよ。</p>
+    <p class="small">ドラッグで 星を まわして、かくしたい場所を タップ。<br>大きな木の上や 岩のかげも ねらいめ</p>
     <button class="big red" id="introGo">はじめる</button>
     <div class="err" id="introErr" hidden></div>
   </div>
@@ -188,7 +188,7 @@ input.code{letter-spacing:.3em;text-transform:uppercase}
 
 <!-- 録音側 HUD -->
 <div id="recHud" hidden>
-  <div class="hud" id="tip">モノを タップして 声を かくそう</div>
+  <div class="hud" id="tip">星を まわして、かくしたい場所を タップ</div>
   <div class="hud" id="zoomBox"><button id="zIn">＋</button><button id="zOut">－</button></div>
   <button class="hud" id="saveBtn" disabled>終了して保存</button>
 </div>
@@ -229,7 +229,14 @@ input.code{letter-spacing:.3em;text-transform:uppercase}
   <div class="hud" id="remain">のこり <b id="remainN">0</b> 個</div>
   <div class="hud" id="prompt" hidden></div>
   <div id="zone"></div><div id="stick"><div id="knob"></div></div>
-  <button class="hud" id="act" hidden>しらべる</button>
+  <button class="hud" id="act" hidden>ふる</button>
+</div>
+<div id="del" class="modal" hidden>
+  <div class="card">
+    <h2>この クリスタルを けす？</h2>
+    <p class="small">中の声も きえるよ</p>
+    <div class="done3"><button id="delNo">やめる</button><button class="ok" id="delYes" style="background:var(--red)">けす</button></div>
+  </div>
 </div>
 <div id="pause" class="modal" hidden>
   <div class="card">
@@ -243,6 +250,6 @@ input.code{letter-spacing:.3em;text-transform:uppercase}
 <div id="toast"></div>
 <div id="loading" hidden>よみこみちゅう…</div>
 <div id="ver"></div>
-<script type="module" src="game.js?v=0.1.0"></script>
+<script type="module" src="game.js?v=0.2.0"></script>
 </body>
 </html>
