@@ -1,7 +1,7 @@
-import {ROOMS,ROOM_ORDER,TW,TH,TS,KIND_LABEL,ENEMIES,SHOP,HINTS} from "./data.js?v=0.1.0";
-import {P,drawRoomBG,drawObj,drawNPC,drawEnemy,drawPlayer,drawWave,drawSparkle,drawHammer,tileAt,solidTile} from "./art.js?v=0.1.0";
+import {ROOMS,ROOM_ORDER,TW,TH,TS,KIND_LABEL,ENEMIES,SHOP,HINTS,CATS,catOf,RADIO_HINTS,STAGE_START} from "./data.js?v=0.2.0";
+import {P,drawRoomBG,drawObj,drawNPC,drawEnemy,drawPlayer,drawWave,drawSparkle,drawHammer,tileAt,solidTile} from "./art.js?v=0.2.0";
 
-const VER="v0.1.0";
+const VER="v0.2.0";
 const $=id=>document.getElementById(id);
 const isTouch=("ontouchstart" in window)||navigator.maxTouchPoints>0;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -137,19 +137,22 @@ addEventListener("resize",fit);fit();
 /* ================= せかいの状態 ================= */
 const SAVE_KEY="heyjack_save_v1";
 let save=null,mode="title",code=null;
-function blankSave(c,name){return{code:c,name,room:"hub",x:160,y:128,dir:"down",coins:0,items:{knife:0,radio:false,ufo:0,hammer:false},
-  flags:{gateOpen:false,doorOpen:false,crackBroken:false,chestOpen:false,bossDown:false,defeated:{},broken:{},gave:{},crates:{}},heard:[]}}
+function blankSave(c,name){return fixSave({code:c,name,room:"hub",x:160,y:128,dir:"down",coins:0,items:{},flags:{},heard:[]})}
+function fixSave(s){s.items=Object.assign({knife:0,radio:true,ufo:0,hammer:false,key:false},s.items||{});s.items.radio=true;
+  s.flags=Object.assign({gateOpen:false,doorOpen:false,crackBroken:false,chestOpen:false,bossDown:false,bigOpen:false,lockOpen:false,gotKey:false,defeated:{},broken:{},gave:{},crates:{},popped:{}},s.flags||{});
+  s.heard=s.heard||[];return s}
 function persist(){if(save)localStorage.setItem(SAVE_KEY,JSON.stringify(save))}
-function loadSave(){try{return JSON.parse(localStorage.getItem(SAVE_KEY))}catch(e){return null}}
+function loadSave(){try{const s=JSON.parse(localStorage.getItem(SAVE_KEY));return s?fixSave(s):null}catch(e){return null}}
 
 let notes=[],bySlot={};
 function indexNotes(){bySlot={};for(const n of notes.sort((a,b)=>a.t-b.t))(bySlot[n.slot]||(bySlot[n.slot]=[])).push(n)}
-const slotOf=(room,o,i)=>`${room}:${o.id}:${i}`;
+const slotOf=(room,o,i)=>o.id==="__radio"?(i===0?`tr:${room}:0`:"tr:battle:0"):`${room}:${o.id}:${i}`;
+const radioObj=room=>({def:{id:"__radio",type:"radio",name:"トランシーバー",fns:[{k:"enter",t:null},{k:"radio",t:null}],hint:RADIO_HINTS[room]||[]},x:0,y:0,w:1,h:1,st:{}});
 const objVoiced=(room,o)=>o.fns.some((f,i)=>bySlot[slotOf(room,o,i)]);
 const objUnheard=(room,o)=>o.fns.some((f,i)=>(bySlot[slotOf(room,o,i)]||[]).some(n=>!save.heard.includes(n.id)));
 
 // 部屋の中のものの いまの状態
-const ESSENTIAL=new Set(["caller","buyer","counter","keydoor","chest","bigdoor","gate","switch","crate","lever","fountain","boss"]);
+const ESSENTIAL=new Set(["caller","buyer","counter","keydoor","chest","bigdoor","gate","switch","crate","lever","fountain","boss","lockdoor","bookshelf"]);
 function rt(room,o,F){
   const k=room+":"+o.id;F=F||{};
   let x=o.x,y=o.y,hidden=false,st={};
@@ -162,7 +165,10 @@ function rt(room,o,F){
   if((o.type==="enemy"||o.type==="boss")&&F.defeated&&F.defeated[k])hidden=true;
   if(F.broken&&F.broken[k])hidden=true;
   if(o.type==="switch"&&F._on)st.on=F._on[k];
-  const solid=!hidden&&!o.floor&&o.type!=="tuft"&&o.type!=="graffiti"&&!(o.type==="gate"&&st.open)&&!(o.type==="keydoor"&&st.open)&&!(o.type==="crackrock"&&st.broken)&&!(o.type==="bigdoor"&&st.open);
+  if(o.type==="lockdoor")st.open=!!F.lockOpen;
+  if(o.type==="popghost")st.shown=!!(F._rec||(F.popped&&F.popped[k]));
+  if(o.type==="bookshelf"&&o.key)st.taken=!!F.gotKey;
+  const solid=!hidden&&!o.floor&&o.type!=="tuft"&&o.type!=="graffiti"&&!(o.type==="gate"&&st.open)&&!(o.type==="keydoor"&&st.open)&&!(o.type==="crackrock"&&st.broken)&&!(o.type==="bigdoor"&&st.open)&&!(o.type==="lockdoor"&&st.open)&&o.type!=="popghost";
   return{def:o,x,y,w:o.w||1,h:o.h||1,hidden,st,solid,key:k};
 }
 function roomObjs(room,F){
@@ -173,7 +179,7 @@ function roomObjs(room,F){
   return list;
 }
 // 当たり判定用の四角（キャラは 足もとだけ）
-const SMALL=new Set(["npc","enemy","tuft","rock","pot","table","sign","barrel","mushroom","statue","tablet","lamp","stump","plant","menuboard","lever","carvedtree"]);
+const SMALL=new Set(["candle","popghost","npc","enemy","tuft","rock","pot","table","sign","barrel","mushroom","statue","tablet","lamp","stump","plant","menuboard","lever","carvedtree"]);
 function objRect(o){const x=o.x*TS,y=o.y*TS,w=o.w*TS,h=o.h*TS;if(SMALL.has(o.def.type))return[x+2,y+6,w-4,h-6];return[x,y,w,h]}
 const hit=(a,b)=>a[0]<b[0]+b[2]&&a[0]+a[2]>b[0]&&a[1]<b[1]+b[3]&&a[1]+a[3]>b[1];
 
@@ -196,6 +202,20 @@ function drawOne(ctx,o,t){
   if(d.type==="npc")drawNPC(ctx,cx,by,d.sprite,t,o.face||"down");
   else if(d.type==="enemy"||d.type==="boss")drawEnemy(ctx,cx,by,d.sprite,t);
   else drawObj(ctx,{...d,x:o.x,y:o.y},t,o.st);
+}
+
+/* ================= くらやみ（おばけやしき） ================= */
+const darkCv=document.createElement("canvas");darkCv.width=TW*TS;darkCv.height=TH*TS;const dctx=darkCv.getContext("2d");
+function hole(x,y,r){const gr=dctx.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,"rgba(0,0,0,1)");gr.addColorStop(.55,"rgba(0,0,0,.85)");gr.addColorStop(1,"rgba(0,0,0,0)");dctx.fillStyle=gr;dctx.beginPath();dctx.arc(x,y,r,0,7);dctx.fill()}
+function drawDark(ctx,px,py,list,t,alpha){
+  dctx.globalCompositeOperation="source-over";dctx.clearRect(0,0,darkCv.width,darkCv.height);
+  dctx.fillStyle=`rgba(3,6,8,${alpha})`;dctx.fillRect(0,0,darkCv.width,darkCv.height);
+  dctx.globalCompositeOperation="destination-out";
+  if(px!=null)hole(px,py,46+Math.sin(t*3)*2);
+  for(const o of list){if(o.hidden)continue;const cx=o.x*TS+o.w*TS/2,cy=(o.y+o.h)*TS-10;
+    if(o.def.type==="candle")hole(cx,cy,22+Math.sin(t*9+o.x)*2);
+    if(o.def.type==="popghost"&&o.st.shown)hole(cx,cy,14)}
+  ctx.drawImage(darkCv,0,0);
 }
 
 /* ================= 入力 ================= */
@@ -301,7 +321,7 @@ async function refreshHud(){
   $("hudRoom").textContent=ROOMS[save.room].name;$("hudCoin").textContent=save.coins;
   let n=0;try{n=(await idb.all()).filter(r=>!r.sold).length}catch(e){}
   $("hudReply").textContent=n;
-  const it=[];if(save.items.hammer)it.push("ハンマー");if(save.items.knife)it.push("ナイフ×"+save.items.knife);if(save.items.radio)it.push("トランシーバー");if(save.items.ufo)it.push("UFO×"+save.items.ufo);
+  const it=[];if(save.items.hammer)it.push("ハンマー");if(save.items.knife)it.push("ナイフ×"+save.items.knife);if(save.items.radio)it.push("トランシーバー");if(save.items.ufo)it.push("UFO×"+save.items.ufo);if(save.items.key)it.push("かぎ");
   $("hudItems").textContent=it.join("・");
 }
 
@@ -328,9 +348,39 @@ async function transition(dir){
   const to=ROOMS[save.room].exits[dir];if(!to)return false;
   busy=true;$("fade").style.opacity=1;await sleep(180);
   enterRoom(to,dir==="w"?"w":dir==="e"?"e":dir==="n"?"n":"s");
-  $("fade").style.opacity=0;await sleep(120);busy=false;
+  $("fade").style.opacity=0;await sleep(120);
+  await radioEnter(to);busy=false;
   // あたらしい部屋に 入ったときの 小さなきらり
   return true;
+}
+// トランシーバー：この部屋に 入ったとき（まだ聞いていない声だけ）
+async function radioEnter(room){
+  const slot=`tr:${room}:0`,list=bySlot[slot];if(!list||!list.some(n=>!save.heard.includes(n.id)))return;
+  busy=true;keys.clear();noise(.5,1800,.12,"bandpass");await sleep(500);
+  await say("ザザッ……トランシーバーが 鳴っている。",radioObj(room),"トランシーバー");
+  await playSlot(slot,radioObj(room));closeBox();
+}
+// びっくりおばけ
+async function popGhost(o){
+  busy=true;keys.clear();save.flags.popped[o.key]=1;persist();objs=roomObjs(save.room,save.flags);
+  const p=objs.find(x=>x.key===o.key);if(p)p.st.pop=0;popAnim=p;
+  noise(.4,3000,.35,"highpass");tone([180,120],.25,"sawtooth",.08,.05);shakeT=.35;
+  await sleep(250);
+  const i=fnIdx(o,"pop");if(!(await playSlot(slotOf(save.room,o.def,i),o)))await say(o.def.fns[i].t,o);
+  closeBox();busy=false;pressed.clear();
+}
+let popAnim=null,shakeT=0;
+// 毒の たべもの
+async function eatDeath(o,i){
+  const played=await playSlot(slotOf(room(),o.def,i),o);
+  closeBox();
+  if(!played){await say("ぱくっ。……うっ！",o,save.name)}
+  closeBox();tone([300,200,120,80],.3,"triangle",.1,.25);
+  const e=$("ending");e.innerHTML="";e.hidden=false;e.style.background="#000";
+  const p1=document.createElement("div");e.appendChild(p1);await typeInto(p1,"目の前が まっくらに なった……");await sleep(900);
+  const st=ROOMS[room()].stage||1,[r,x,y]=STAGE_START[st];const lost=Math.min(5,save.coins);save.coins-=lost;
+  const p2=document.createElement("div");e.appendChild(p2);await typeInto(p2,lost?`（${lost}コイン おとした）`:"（なんとか 目を さました）");await sleep(900);
+  e.hidden=true;pl.x=x;pl.y=y;pl.dir="down";enterRoom(r);persist();
 }
 function tryPush(o,dx,dy,dt){
   // スイッチに のった木ばこは、カチッと とまる
@@ -368,6 +418,7 @@ function updatePlayer(dt){
   // 敵にふれる
   enemyCool=Math.max(0,enemyCool-dt);
   if(!enemyCool)for(const o of objs){if(o.hidden||o.def.type!=="enemy")continue;const r=objRect(o);if(hit([pl.x-6,pl.y-8,12,8],[r[0]-2,r[1]-2,r[2]+4,r[3]+4])){startInteract(o,"touch");break}}
+  for(const o of objs){if(o.def.type==="popghost"&&!o.st.shown){const cx=o.x*TS+8,cy=o.y*TS+12;if(Math.hypot(pl.x-cx,pl.y-cy)<30){popGhost(o);return}}}
   // しらべる・ハンマー
   if(takePress(isOK)){const o=facing();if(o)startInteract(o,"z")}
   if(takePress(k=>k==="x")){if(save.items.hammer&&swing<0){swing=0;swingDone=false;noise(.12,700,.25)}else if(!save.items.hammer)toast("（なにも もっていない）",1200)}
@@ -394,6 +445,14 @@ async function interact(o,how){
     if(save.flags.gateOpen){await say("もう しかけは とけている。",o);return}objs=roomObjs(R,save.flags);persist();sfx.push();await runFn(R,o,0);return}
   if(d.type==="gate"&&o.st.open)return;
   if(d.type==="keydoor"){if(o.st.open)return;await runFn(R,o,0);closeBox();const ok=await keypad();if(ok){save.flags.doorOpen=true;persist();sfx.open();await say("カチリ。扉が ひらいた。")}return}
+  if(d.type==="lockdoor"){if(o.st.open)return;
+    if(save.items.key){sfx.open();save.flags.lockOpen=true;persist();objs=roomObjs(R,save.flags);await say("ふるい かぎで 扉を あけた。");return}
+    await runFn(R,o,0);return}
+  if(d.type==="bookshelf"&&d.key){
+    if(save.flags.gotKey){await say("もう なにも はさまっていない。",o);return}
+    const i=fnIdx(o,"get");const played=await playSlot(slotOf(R,d,i),o);save.flags.gotKey=true;save.items.key=true;persist();sfx.coin();
+    await say(played?"本の あいだから、ふるい かぎが 出てきた！":d.fns[i].t,o);return}
+  if(d.type==="popghost"){const i=fnIdx(o,"talk");if(i>=0)await runFn(R,o,i);return}
   if(d.type==="crackrock"){if(o.st.broken)return;await runFn(R,o,0);return}
   if(d.type==="chest"){if(o.st.open){await say("からっぽだ。");return}
     sfx.open();save.flags.chestOpen=true;objs=roomObjs(R,save.flags);const i=fnIdx(o,"get");const played=await playSlot(slotOf(R,d,i),o);
@@ -403,11 +462,13 @@ async function interact(o,how){
     await say(`大きな扉。40コインで ひらくらしい。（いま ${save.coins}コイン）`,o);
     if(save.coins<40){await say("コインが たりない……。敵と なかよくなったり、へんじを 売ったりしよう。");return}
     const c=await choose(["40コイン はらう","やめる"]);if(c!==0)return;
-    save.coins-=40;save.flags.bigOpen=true;persist();sfx.open();objs=roomObjs(R,save.flags);await sleep(600);await ending();return}
+    save.coins-=40;save.flags.bigOpen=true;persist();sfx.open();objs=roomObjs(R,save.flags);await sleep(500);
+    await say("ギギギ……扉の むこうに、くらい おやしきが 見える。");return}
   // しゃべる系（順番に）
   for(let i=0;i<d.fns.length;i++){
     const f=d.fns[i];
     if(f.k==="talk"||f.k==="look"){const r=await runFn(R,o,i);continue}
+    if(f.k==="eat"){const c=await choose(["たべる","やめる"]);if(c===0){await eatDeath(o,i);return}break}
     if(f.k==="give"){const k=R+":"+d.id;if(save.flags.gave[k])continue;await runFn(R,o,i);save.flags.gave[k]=1;if(f.item==="coin5"){save.coins+=5;sfx.coin()}persist();continue}
   }
   if(d.type==="caller")await callerMenu(o);
@@ -422,7 +483,12 @@ const base=()=>location.origin+location.pathname;
 async function callerMenu(o){
   const n=notes.length;
   const c=await choose(["だれかを 呼ぶ（録音を おねがいする）",`とどいた 声を かぞえる（${n}こ）`,"やめる"]);
-  if(c===0){closeBox();await showUrl("録音を おねがいする","このURLを 友達に おくってね。せかいの 中の だれかに のりうつって、声を 入れてくれるよ。",`${base()}?rec=${code}`)}
+  if(c===0){
+    await say("だれに なってもらう？",o);
+    const keys2=Object.keys(CATS);const k=await choose(keys2.map(x=>CATS[x].long.replaceAll("{n}",save.name)).concat(["やめる"]));
+    if(k>=keys2.length)return;const cat=keys2[k];
+    await say(`よし、「${CATS[cat].name}」に なってもらおう。`,o);closeBox();
+    await showUrl(`${CATS[cat].name}に なってもらう`,`このURLを 友達に おくってね。友達は「${CATS[cat].name}」にだけ のりうつれるよ。`,`${base()}?rec=${code}&as=${cat}`)}
   if(c===1){const un=notes.filter(x=>!save.heard.includes(x.id)).length;await say(`いままでに ${n}この 声が とどいている。まだ 聞いていない声は ${un}こ。`,o)}
 }
 async function buyerMenu(o){
@@ -452,10 +518,10 @@ function keypad(){return new Promise(r=>{
   const m=$("keypad"),digs=[...m.querySelectorAll(".digs span")],keysEl=m.querySelector(".keys");let v="";
   keysEl.innerHTML="";for(let i=1;i<=10;i++){const n=i%10;const b=document.createElement("button");b.textContent=n;b.onclick=()=>add(n);keysEl.appendChild(b)}
   const upd=()=>digs.forEach((d,i)=>d.textContent=v[i]||"");upd();
-  function add(n){if(v.length<4){v+=n;sfx.sel();upd()}}
+  function add(n){v=String(n);sfx.sel();upd()}
   const onKey=e=>{if(/^[0-9]$/.test(e.key))add(e.key);if(e.key==="Backspace"){v=v.slice(0,-1);upd()}if(e.key==="Enter")ok();if(e.key==="Escape")close(false)};
   addEventListener("keydown",onKey);
-  function ok(){if(v==="3715"){close(true)}else{sfx.no();v="";upd();toast("ちがうみたい……")}}
+  function ok(){if(v==="5"){close(true)}else{sfx.no();v="";upd();toast("ちがうみたい……")}}
   function close(x){removeEventListener("keydown",onKey);m.hidden=true;r(x)}
   $("kpBack").onclick=()=>{v=v.slice(0,-1);upd()};$("kpOk").onclick=ok;$("kpClose").onclick=()=>close(false);m.hidden=false;
 })}
@@ -507,7 +573,7 @@ async function battle(o){
       $("choice").style.zIndex=35;const k=await choose(opts.map(x=>x[1]));$("choice").style.zIndex="";const id=opts[k][0];
       if(id==="back"){qs.unshift(q);continue}
       if(id==="knife"){save.items.knife--;hp--;bShake=.4;sfx.hit();setHp(hp,E.hp);await bsay("ナイフで つついた！ "+d.name+"は びっくりしている。")}
-      if(id==="radio"){await bsay("トランシーバーで "+d.name+"を しらべた……");if(!(await playSlotB(R,o,chkI)))await bsay(d.fns[chkI].t);if(qs.length)await bsay(`つぎの 質問は「${qs[0]}」みたいだ。`);qs.unshift(q)}
+      if(id==="radio"){await bsay("トランシーバーで "+d.name+"を しらべた……");await playSlotB2("tr:battle:0",radioObj(R));if(!(await playSlotB(R,o,chkI)))await bsay(d.fns[chkI].t);if(qs.length)await bsay(`つぎの 質問は「${qs[0]}」みたいだ。`);qs.unshift(q)}
       if(id==="ufo"){save.items.ufo--;await bsay("UFOに すいこまれて、にげだした！");escaped=true;break}
     }
     if(angI>=0&&!angry&&hp>0&&hp<=Math.ceil(E.hp/2)){angry=true;bShake=.6;if(!(await playSlotB(R,o,angI)))await bsay(d.fns[angI].t)}
@@ -515,11 +581,13 @@ async function battle(o){
   if(!escaped){
     if(!(await playSlotB(R,o,downI)))await bsay(d.fns[downI].t);
     save.coins+=E.coins;sfx.coin();await bsay(`${E.coins}コイン もらった。`);
-    save.flags.defeated[R+":"+d.id]=1;if(d.type==="boss")save.flags.bossDown=true;
+    save.flags.defeated[R+":"+d.id]=1;if(d.enemy==="jack")save.flags.bossDown=true;if(d.enemy==="lady")save.flags.ladyDown=true;
   }else enemyCool=2.5;
   persist();
   $("fade").style.opacity=1;await sleep(200);$("battle").hidden=true;bEnemy=null;$("fade").style.opacity=0;
+  if(!escaped&&d.enemy==="lady"){await sleep(400);await ending()}
 }
+async function playSlotB2(slot,o){if(!bySlot[slot])return false;$("box").style.zIndex=36;const r=await playSlot(slot,o);$("box").style.zIndex="";return r}
 // バトル中に声を流す（下の箱を バトルの箱で代用）
 async function playSlotB(R,o,i){
   if(i<0)return false;const slot=slotOf(R,o.def,i);if(!bySlot[slot])return false;
@@ -552,7 +620,7 @@ $("pTitle").onclick=()=>{$("pause").hidden=true;busy=false;showTitle()};
 async function ending(){
   const e=$("ending");e.innerHTML="";e.hidden=false;
   const heard=save.heard.length;
-  const lines=["大きな扉が ひらいた。","その先には、まだ 見たことのない 景色が つづいている。",`ここまでに 出会った 声：${heard}こ`,"（だい2だんかいは つくっている途中。試作は ここまで）"];
+  const lines=["やしきの 主は、しずかに ほほえんで きえた。","おやしきの 窓から、朝の 光が さしこんでくる。",`ここまでに 出会った 声：${heard}こ`,"（だい3だんかいは つくっている途中。試作は ここまで）"];
   for(const l of lines){const p=document.createElement("div");e.appendChild(p);await typeInto(p,l);await sleep(500)}
   const b=document.createElement("button");b.className="pbtn";b.textContent="タイトルへ";b.onclick=()=>{e.hidden=true;showTitle()};e.appendChild(b);
 }
@@ -604,28 +672,36 @@ function loop(now){
   // きらり（まだ聞いていない声がある もの）
   if(Math.random()<dt*.6){const c=objs.filter(o=>!o.hidden&&objUnheard(save.room,o.def));if(c.length){const o=pick(c);sparks.push({x:o.x*TS+o.w*TS/2+(Math.random()-.5)*10,y:o.y*TS+(Math.random()-.2)*8,t:0})}}
   sparks=sparks.filter(s=>(s.t+=dt)<.7);
-  g.clearRect(0,0,W,H);
+  if(popAnim&&popAnim.st){popAnim.st.pop=(popAnim.st.pop||0)+dt*3;if(popAnim.st.pop>=1)popAnim=null}
+  shakeT=Math.max(0,shakeT-dt);
+  g.clearRect(0,0,W,H);g.save();if(shakeT)g.translate(Math.round((Math.random()-.5)*4),Math.round((Math.random()-.5)*3));
   drawRoom(g,save.room,objs,time,{player:{y:pl.y,f:()=>{drawPlayer(g,Math.round(pl.x),Math.round(pl.y),pl.dir,pl.frame,time);if(swing>=0)drawHammer(g,Math.round(pl.x),Math.round(pl.y),pl.dir,Math.min(1,swing/.14))}}});
   for(const s of sparks)drawSparkle(g,s.x,s.y,Math.sin(s.t/.7*Math.PI));
+  if(ROOMS[save.room].dark)drawDark(g,pl.x,pl.y-8,objs,time,.97);
+  g.restore();
   saveT+=dt;if(saveT>2){saveT=0;save.x=pl.x;save.y=pl.y;save.dir=pl.dir;persist()}
 }
 
 /* ================= 録音する人の 画面 ================= */
-let rWorld=null,rNotes=[],pending=[],rStage=1,rRoom=null,rHover=null;
+let rWorld=null,rNotes=[],pending=[],rStage=1,rRoom=null,rHover=null,rCat=null;
+const canPossess=o=>!rCat||(rCat!=="radio"&&catOf(o.def.type)===rCat&&o.def.fns.length);
 const rCount=(slotPrefix)=>rNotes.filter(n=>n.slot.startsWith(slotPrefix)).length+pending.filter(p=>p.slot.startsWith(slotPrefix)).length;
 async function startRecorder(c){
   code=c;mode="rec";$("title").hidden=true;$("ver").hidden=true;$("loading").hidden=false;
   try{rWorld=await store.getWorld(c)}catch(e){rWorld=null}
   $("loading").hidden=true;$("recIntro").hidden=false;
   if(!rWorld){$("riName").textContent="せかいが 見つからなかった";$("riGo").hidden=true;$("riErr").textContent="URLが まちがっているかも。送ってくれた人に 確認してね";$("riErr").hidden=false;return}
-  $("riName").textContent=`${rWorld.name} の せかい`;$("riName2").textContent=rWorld.name;
+  const as=(new URLSearchParams(location.search).get("as")||"").toLowerCase();rCat=CATS[as]?as:null;
+  $("riName").textContent=rCat?CATS[rCat].you:`${rWorld.name} の せかい`;$("riName2").textContent=rWorld.name;
+  $("riDesc").textContent=rCat?CATS[rCat].desc.replaceAll("{n}",rWorld.name):`せかいの中の キャラや ものに のりうつって、その「はたらき」を あなたの声に ぬりかえよう。`;
+  rStage=Math.max(1,(ROOMS[rWorld.room]&&ROOMS[rWorld.room].stage)||1);
   try{rNotes=await store.listNotes(c)}catch(e){rNotes=[]}
 }
 $("riGo").onclick=()=>{ensureAudio();sfx.ok();$("recIntro").hidden=true;$("recUI").hidden=false;showMap()};
 function ago(ms){if(!ms)return"";const m=Math.round((Date.now()-ms)/60000);if(m<1)return"たったいま";if(m<60)return m+"分まえ";const h=Math.round(m/60);if(h<24)return h+"時間まえ";return Math.round(h/24)+"日まえ"}
 function thumb(roomId,w,h){
   const c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");
-  drawRoom(x,roomId,roomObjs(roomId,{}),0);
+  const l=roomObjs(roomId,{_rec:true});drawRoom(x,roomId,l,0);if(ROOMS[roomId].dark){drawDark(x,null,null,l,0,.5)}
   const out=document.createElement("canvas");out.width=w;out.height=h;const o=out.getContext("2d");o.imageSmoothingEnabled=true;o.drawImage(c,0,0,w,h);return out;
 }
 function showMap(){
@@ -634,9 +710,9 @@ function showMap(){
   $("rTopNow").textContent=rWorld.room?`${rWorld.name}は いま「${ROOMS[rWorld.room].name}」に いる（${ago(rWorld.at)}）`:"";
   const grid=$("rMapGrid");grid.innerHTML="";
   const cw=Math.min(150,Math.floor((innerWidth-60)/3.4)),ch=Math.round(cw*H/W),gap=8;
-  const cells=ROOM_ORDER.map(id=>({id,gx:ROOMS[id].grid[0],gy:ROOMS[id].grid[1]}));
-  // 時計：まだ見ぬ だんかいは 霧
-  for(let s=2;s<=rStage;s++)for(let i=0;i<3;i++)cells.push({fog:s,gx:i,gy:-s});
+  const cells=ROOM_ORDER.filter(id=>ROOMS[id].stage<=rStage).map(id=>({id,gx:ROOMS[id].grid[0],gy:ROOMS[id].grid[1]}));
+  // 時計：まだ つくっていない だんかいは 霧
+  for(let s=3;s<=rStage;s++)for(let i=0;i<3;i++)cells.push({fog:s,gx:i,gy:-s-1});
   const minx=Math.min(...cells.map(c=>c.gx)),miny=Math.min(...cells.map(c=>c.gy)),maxx=Math.max(...cells.map(c=>c.gx)),maxy=Math.max(...cells.map(c=>c.gy));
   grid.style.width=(maxx-minx+1)*(cw+gap)+"px";grid.style.height=(maxy-miny+1)*(ch+gap)+"px";
   const sc=Math.min(1,(innerHeight-170)/((maxy-miny+1)*(ch+gap)));grid.style.transform=`translate(-50%,-50%) scale(${sc})`;
@@ -644,9 +720,10 @@ function showMap(){
     const b=document.createElement("button");b.className="rcell"+(c.fog?" fog":"");
     b.style.left=(c.gx-minx)*(cw+gap)+"px";b.style.top=(c.gy-miny)*(ch+gap)+"px";b.style.width=cw+"px";b.style.height=ch+"px";
     if(c.fog){b.innerHTML=`<span class="nm">だい${c.fog}だんかい<br>（霧の なか）</span>`;b.onclick=()=>toast("この先は まだ 霧の なか。<br><small>つくっている途中です</small>")}
-    else{b.appendChild(thumb(c.id,cw,ch));const n=rCount(c.id+":");
+    else{b.appendChild(thumb(c.id,cw,ch));const n=rCount(c.id+":")+rCount("tr:"+c.id+":");
+      const avail=!rCat||rCat==="radio"||roomObjs(c.id,{_rec:true}).some(canPossess);if(!avail)b.classList.add("off");
       b.insertAdjacentHTML("beforeend",`<span class="nm">${ROOMS[c.id].name}</span>${n?`<span class="vc">〰${n}</span>`:""}${rWorld.room===c.id?`<span class="here">いま ここ</span>`:""}`);
-      b.onclick=()=>{sfx.sel();showRoom(c.id)}}
+      b.onclick=()=>{if(!avail){toast(`この部屋には「${CATS[rCat].name}」が いない`);return}sfx.sel();showRoom(c.id)}}
     grid.appendChild(b);
   }
   drawClock();
@@ -654,10 +731,10 @@ function showMap(){
 }
 function drawClock(){
   const a=(rStage-1)/5*Math.PI*2-Math.PI/2,cx=65,cy=82;
-  const ticks=[0,1,2,3,4].map(i=>{const t=i/5*Math.PI*2-Math.PI/2;const on=i<rStage;return`<circle cx="${cx+Math.cos(t)*38}" cy="${cy+Math.sin(t)*38}" r="${on?5:3}" fill="${on?"#b3a8ff":"#456465"}"/><text x="${cx+Math.cos(t)*26}" y="${cy+Math.sin(t)*26+4}" font-size="11" fill="#e8f0eb" text-anchor="middle">${i+1}</text>`}).join("");
+  const ticks=[0,1,2,3,4].map(i=>{const t=i/5*Math.PI*2-Math.PI/2;const on=i<rStage;return`<circle cx="${cx+Math.cos(t)*38}" cy="${cy+Math.sin(t)*38}" r="${on?5:3}" fill="${on?"#a6a3bf":"#456465"}"/><text x="${cx+Math.cos(t)*26}" y="${cy+Math.sin(t)*26+4}" font-size="11" fill="#e8f0eb" text-anchor="middle">${i+1}</text>`}).join("");
   $("clockSvg").innerHTML=`<path d="M65 6 q-14 0 -14 10" stroke="#89a8a0" stroke-width="3" fill="none"/><rect x="57" y="14" width="16" height="10" fill="#89a8a0" stroke="#0b1113" stroke-width="2"/>
   <circle cx="${cx}" cy="${cy}" r="54" fill="#22363a" stroke="#e8f0eb" stroke-width="4"/><circle cx="${cx}" cy="${cy}" r="47" fill="#16242a" stroke="#456465" stroke-width="2"/>${ticks}
-  <line x1="${cx}" y1="${cy}" x2="${cx+Math.cos(a)*36}" y2="${cy+Math.sin(a)*36}" stroke="#d4477f" stroke-width="4" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="5" fill="#e8f0eb"/>`;
+  <line x1="${cx}" y1="${cy}" x2="${cx+Math.cos(a)*36}" y2="${cy+Math.sin(a)*36}" stroke="#9e6272" stroke-width="4" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="5" fill="#e8f0eb"/>`;
   $("clockTx").textContent=`だい${rStage}だんかい（クリックで すすむ）`;
 }
 $("clock").onclick=()=>{rStage=rStage%5+1;sfx.sel();showMap()};
@@ -665,7 +742,8 @@ $("clock").onclick=()=>{rStage=rStage%5+1;sfx.sel();showMap()};
 let rScale=2;
 function showRoom(id){
   rRoom=id;$("rMap").hidden=true;$("rRoom").hidden=false;
-  const R=ROOMS[id];$("rRoomName").textContent=R.name+"　（キャラや ものを クリック）";
+  const R=ROOMS[id];$("rRoomName").textContent=R.name+(rCat==="radio"?"　（左下の トランシーバーで 話しかける）":rCat?`　（光っている「${CATS[rCat].name}」を クリック）`:"　（キャラや ものを クリック）")+(R.dark?"　※プレイヤーには ほとんど 見えない 暗い部屋":"");
+  $("rRadioBtn").hidden=rCat!=="radio";
   const vw=innerWidth-140,vh=innerHeight-170;rScale=Math.max(1,Math.min(vw/W,vh/H));if(rScale>2)rScale=Math.floor(rScale);
   const c=$("rRoomCv");c.style.width=W*rScale+"px";c.style.height=H*rScale+"px";
   const top=innerHeight*.47-H*rScale/2;$("rRoomName").style.top=Math.max(4,top-30)+"px";
@@ -673,7 +751,7 @@ function showRoom(id){
   // となりの部屋
   document.querySelectorAll(".nb").forEach(e=>e.remove());
   const L=innerWidth/2-W*rScale/2,T=top;
-  for(const[dir,to]of Object.entries(R.exits)){
+  for(const[dir,to]of Object.entries(R.exits)){if(ROOMS[to].stage>rStage)continue;
     const b=document.createElement("button");b.className="nb";b.textContent=(dir==="w"?"◀ ":dir==="n"?"▲ ":"")+ROOMS[to].name+(dir==="e"?" ▶":dir==="s"?" ▼":"");
     if(dir==="w"){Object.assign(b.style,{left:Math.max(4,L-70)+"px",top:T+"px",width:"60px",height:H*rScale+"px",writingMode:"vertical-rl"})}
     if(dir==="e"){Object.assign(b.style,{left:(L+W*rScale+10)+"px",top:T+"px",width:"60px",height:H*rScale+"px",writingMode:"vertical-rl"})}
@@ -684,26 +762,27 @@ function showRoom(id){
   const mini=$("rMini");Object.assign(mini.style,{right:"14px",bottom:"14px"});drawMini();
   updWaves();
 }
-function updWaves(){const n=rCount(rRoom+":");$("rWaves").textContent=n?"〰".repeat(Math.min(n,20))+(n>20?` ×${n}`:""):"（まだ 声は やどっていない）";$("rWaves").style.fontSize=n?"18px":"13px"}
+function updWaves(){const n=rCount(rRoom+":")+rCount("tr:"+rRoom+":");$("rWaves").textContent=n?"〰".repeat(Math.min(n,20))+(n>20?` ×${n}`:""):"（まだ 声は やどっていない）";$("rWaves").style.fontSize=n?"18px":"13px"}
 function drawMini(){const c=$("rMiniCv"),x=c.getContext("2d");x.clearRect(0,0,74,74);x.fillStyle="#16242a";x.fillRect(0,0,74,74);
-  for(const id of ROOM_ORDER){const[gx,gy]=ROOMS[id].grid;const px=14+gx*16,py=18+(gy+1)*12;x.fillStyle=id===rRoom?"#d4477f":"#89a8a0";x.fillRect(px,py,14,10)}}
+  for(const id of ROOM_ORDER){if(ROOMS[id].stage>rStage)continue;const[gx,gy]=ROOMS[id].grid;const px=14+gx*16,py=6+(gy+3)*12;x.fillStyle=id===rRoom?"#d4477f":"#89a8a0";x.fillRect(px,py,14,10)}}
 $("rMini").onclick=()=>{sfx.sel();showMap()};
+$("rRadioBtn").onclick=()=>{sfx.ok();openFns(radioObj(rRoom))};
 function rPick(e){const c=$("rRoomCv"),r=c.getBoundingClientRect();const x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;
-  const list=roomObjs(rRoom,{}).filter(o=>o.def.fns.length);let best=null;
+  const list=roomObjs(rRoom,{_rec:true}).filter(o=>o.def.fns.length&&canPossess(o));let best=null;
   for(const o of list){const[ox,oy,ow,oh]=[o.x*TS,o.y*TS-(o.def.type==="npc"||o.def.type==="enemy"?4:0),o.w*TS,o.h*TS+(o.def.type==="npc"||o.def.type==="enemy"?4:0)];if(x>=ox&&x<ox+ow&&y>=oy&&y<oy+oh)best=o}
   return best}
 $("rRoomCv").addEventListener("pointermove",e=>{rHover=rPick(e);$("rRoomCv").style.cursor=rHover?"pointer":"default"});
 $("rRoomCv").addEventListener("pointerleave",()=>rHover=null);
 $("rRoomCv").addEventListener("click",e=>{const o=rPick(e);if(o){sfx.ok();openFns(o)}});
 function openFns(o){
-  const d=o.def;$("fnName").textContent=d.name;const pc=$("fnPort").getContext("2d");pc.clearRect(0,0,32,32);drawPortrait(pc,o,0);
+  const d=o.def;$("fnName").textContent=d.name+(d.id==="__radio"?`（${ROOMS[rRoom].name}）`:"");const pc=$("fnPort").getContext("2d");pc.clearRect(0,0,32,32);drawPortrait(pc,o,0);
   const list=$("fnList");list.innerHTML="";
   d.fns.forEach((f,i)=>{
     const slot=slotOf(rRoom,d,i),n=rNotes.filter(x=>x.slot===slot).length+pending.filter(p=>p.slot===slot).length;
-    const def=f.k==="ask"?"（バトルで 質問を とばす）":f.t?`「${f.t}」`:"（いまは なにも おきない）";
+    const def=f.k==="ask"?"（バトルで 質問を とばす）":f.k==="eat"?"（たべた人は たおれる）":f.k==="enter"?`（${ROOMS[rRoom].name}に 入ったとき 鳴る）`:f.k==="radio"?"（どのバトルでも、トランシーバーで しらべたとき）":f.t?`「${f.t}」`:"（いまは なにも おきない）";
     const b=document.createElement("button");b.innerHTML=`${KIND_LABEL[f.k]||f.k}${n?`<b>〰${n}</b>`:""}<small>${def}</small>`;
     b.onclick=async()=>{sfx.sel();$("fnM").hidden=true;
-      const hs=(HINTS[f.k]||HINTS.any).concat(HINTS.any).map(h=>h.replaceAll("{n}",rWorld.name).replaceAll("{o}",d.name));
+      const hs=(d.hint||[]).concat(HINTS[f.k]||[]).map(h=>h.replaceAll("{n}",rWorld.name).replaceAll("{o}",d.name).replaceAll("{r}",ROOMS[rRoom].name));
       const pcm=await recordModal({title:`${d.name}に のりうつる`,sub:`「${KIND_LABEL[f.k]}」を あなたの声に ぬりかえる`,hints:hs,okLabel:"これで やどす"});
       if(pcm){pending.push({slot,pcm});sfx.coin();toast(`${d.name}に 声が やどった`);updWaves()}
       openFns(o)};
@@ -722,7 +801,11 @@ function recLoop(now){
   requestAnimationFrame(recLoop);
   if(mode!=="rec"||!rRoom)return;
   const c=$("rRoomCv"),x=c.getContext("2d"),t=now/1000;x.clearRect(0,0,W,H);
-  const list=roomObjs(rRoom,{});drawRoom(x,rRoom,list,t);
+  const list=roomObjs(rRoom,{_rec:true});drawRoom(x,rRoom,list,t);
+  if(ROOMS[rRoom].dark)drawDark(x,null,null,list,t,.45);
+  // のりうつれる ものに 目じるし
+  if(rCat&&rCat!=="radio")for(const o of list){if(!canPossess(o))continue;const a=Math.sin(t*4+o.x)>0;if(!a)continue;const X=o.x*TS-2,Y=o.y*TS-6,Wd=o.w*TS+4,Hd=o.h*TS+8;x.fillStyle=P.vl;
+    x.fillRect(X,Y,3,1);x.fillRect(X,Y,1,3);x.fillRect(X+Wd-3,Y,3,1);x.fillRect(X+Wd-1,Y,1,3);x.fillRect(X,Y+Hd-1,3,1);x.fillRect(X,Y+Hd-3,1,3);x.fillRect(X+Wd-3,Y+Hd-1,3,1);x.fillRect(X+Wd-1,Y+Hd-3,1,3)}
   for(const o of list){if(!o.def.fns.length)continue;const n=rCount(`${rRoom}:${o.def.id}:`);if(n)drawWave(x,o.x*TS+o.w*TS/2,o.y*TS-6+Math.sin(t*3+o.x)*1.5)}
   if(rHover){x.strokeStyle=Math.sin(t*8)>0?P.vl:P.w;x.lineWidth=1;x.strokeRect(rHover.x*TS-1.5,rHover.y*TS-5.5,rHover.w*TS+3,rHover.h*TS+7)}
 }

@@ -12,7 +12,7 @@
 <script src="../firebase-config.js"></script>
 <script src="firebase-config.js"></script>
 <style>
-:root{--k:#0b1113;--d1:#16242a;--d2:#22363a;--d3:#2f4a4c;--m1:#456465;--m2:#5f817c;--l1:#89a8a0;--l2:#b6cbc3;--w:#e8f0eb;--v:#7d6cf2;--vd:#4b3cad;--vl:#b3a8ff;--r:#d4477f;--rd:#8a2656;--rl:#f08ab0;
+:root{--k:#0b1113;--d1:#16242a;--d2:#22363a;--d3:#2f4a4c;--m1:#456465;--m2:#5f817c;--l1:#89a8a0;--l2:#b6cbc3;--w:#e8f0eb;--v:#7a779c;--vd:#4a4766;--vl:#a6a3bf;--r:#9e6272;--rd:#5f3a47;--rl:#c39aa5;
   --sat:env(safe-area-inset-top);--sab:env(safe-area-inset-bottom)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--k);color:var(--w);font-family:"DotGothic16","Hiragino Kaku Gothic ProN",monospace;-webkit-user-select:none;user-select:none;touch-action:none}
@@ -51,7 +51,7 @@ canvas.px{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
 .small{font-size:13px;opacity:.8;line-height:1.7}
 .recbig{width:104px;height:104px;border-radius:50%;background:var(--r);border:4px solid var(--w);margin:12px auto 6px;display:flex;align-items:center;justify-content:center;font-size:17px;animation:pulse 1.4s infinite}
 .recbig.stop{background:var(--k);animation:none}.recbig.stop i{display:block;width:28px;height:28px;background:var(--w)}
-@keyframes pulse{50%{box-shadow:0 0 0 10px rgba(212,71,127,.25)}}
+@keyframes pulse{50%{box-shadow:0 0 0 10px rgba(158,98,114,.25)}}
 .meter{height:8px;background:var(--d2);margin:6px 30px;overflow:hidden}.meter i{display:block;height:100%;width:0;background:var(--r)}
 .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:10px 0 4px}
 .hint{display:flex;gap:8px;align-items:center;margin-top:12px;border:2px dashed var(--l1);padding:8px 8px 8px 12px;text-align:left}
@@ -94,6 +94,7 @@ input.tx{width:100%;font:inherit;font-size:20px;background:var(--k);color:var(--
 .rcell .nm{position:absolute;left:0;right:0;bottom:0;font-size:11px;background:rgba(11,17,19,.75);padding:1px 4px;text-align:left}
 .rcell .vc{position:absolute;right:3px;top:3px;font-size:11px;background:var(--v);padding:0 5px}
 .rcell .here{position:absolute;left:3px;top:3px;font-size:11px;background:var(--r);padding:0 5px;animation:blink 1.2s steps(2) infinite}
+.rcell.off{opacity:.35}
 .rcell.fog{border-style:dashed;border-color:var(--d3);background:repeating-linear-gradient(45deg,var(--d1) 0 6px,var(--k) 6px 12px);cursor:default}
 .rcell.fog .nm{text-align:center;background:none;opacity:.6;top:40%;bottom:auto}
 #clock{position:absolute;left:16px;bottom:16px;width:130px;height:150px;background:none;border:0;padding:0}
@@ -199,7 +200,7 @@ input.tx{width:100%;font:inherit;font-size:20px;background:var(--k);color:var(--
 
 <!-- あいことば -->
 <div id="keypad" class="modal" hidden><div class="card win">
-  <h2>あいことば</h2><div class="digs"><span></span><span></span><span></span><span></span></div>
+  <h2>あいことば（数字 ひとつ）</h2><div class="digs"><span></span></div>
   <div class="keys"></div>
   <div class="row"><button class="pbtn" id="kpBack">←</button><button class="pbtn red" id="kpOk">けってい</button><button class="pbtn" id="kpClose">やめる</button></div>
 </div></div>
@@ -213,9 +214,9 @@ input.tx{width:100%;font:inherit;font-size:20px;background:var(--k);color:var(--
 <!-- 録音する人 -->
 <div id="recIntro" class="modal" hidden><div class="card win">
   <div style="font-size:34px;text-shadow:3px 3px 0 var(--vd)">Heyjack</div>
-  <h2 id="riName" style="margin-top:8px"></h2>
-  <p class="small">せかいの中の キャラや ものに のりうつって、<br>その「はたらき」を あなたの声に ぬりかえよう。<br><b id="riName2"></b> が ぼうけんの とちゅうで 出会うよ。</p>
-  <p class="small">部屋を えらぶ → キャラや ものを えらぶ → はたらきを えらんで 録音</p>
+  <h2 id="riName" style="margin-top:10px;font-size:26px;color:var(--w)"></h2>
+  <p class="small" id="riDesc"></p><p class="small"><b id="riName2"></b> が ぼうけんの とちゅうで、あなたの声に 出会うよ。</p>
+  <p class="small">部屋を えらぶ → のりうつる 相手を えらぶ → はたらきを えらんで 録音</p>
   <button class="pbtn red" id="riGo">はじめる</button><div class="err" id="riErr" hidden></div>
 </div></div>
 <div id="recUI" hidden>
@@ -229,6 +230,7 @@ input.tx{width:100%;font:inherit;font-size:20px;background:var(--k);color:var(--
     <div id="rRoomName"></div>
     <canvas id="rRoomCv" class="px" width="320" height="176"></canvas>
     <div id="rWaves"></div>
+    <button class="pbtn" id="rRadioBtn" hidden style="position:absolute;left:14px;bottom:14px">トランシーバーで 話しかける</button>
     <button id="rMini" title="全体マップへ"><canvas id="rMiniCv" width="74" height="74"></canvas></button>
   </div>
 </div>
@@ -246,6 +248,6 @@ input.tx{width:100%;font:inherit;font-size:20px;background:var(--k);color:var(--
 <div id="replyPage" hidden></div>
 <div id="toast"></div>
 <div id="loading" hidden>よみこみちゅう…</div>
-<script type="module" src="game.js?v=0.1.0"></script>
+<script type="module" src="game.js?v=0.2.0"></script>
 </body>
 </html>

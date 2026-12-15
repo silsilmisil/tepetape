@@ -1,18 +1,31 @@
-// Heyjack 第1段階のデータ：部屋・オブジェクト・機能・ヒント
+// Heyjack データ：部屋・オブジェクト・機能・ヒント
 // 部屋は 20×11 マス（1マス16px）。
 // # = 外わく（森の木／かべ）  . = 地面  , = 道  ~ = 水  T = 木  b = しげみ  f = 花（歩ける）
 
 export const TW=20,TH=11,TS=16;
 
 // 機能の種類（録音でぬりかえられる）
-// talk: しゃべる  give: アイテムをわたす  look: しらべる  bark: 出会いがしらに吠える
-// ask: 質問をぶつける（バトル）  check: しらべられる（トランシーバー）  down: やられる時
-// get: 手に入れた時  appear: 登場  angry: おこる
 export const KIND_LABEL={talk:"しゃべる",give:"アイテムを わたす",look:"しらべられる",bark:"出会いがしらに 吠える",ask:"質問を ぶつける",
-  check:"しらべられる（弱点）",down:"やられる時",get:"手に入れた時",appear:"登場",angry:"おこる",menu:"話しかけられる"};
+  check:"しらべられる（弱点）",down:"やられる時",get:"手に入れた時",appear:"登場",angry:"おこる",eat:"たべられる時",pop:"とびだす",enter:"この部屋に 入ったとき",radio:"バトルで しらべたとき"};
+
+// 乗りうつり先の種類
+export const CATS={
+  hito:{name:"ひと",long:"ひと（村人・お店の人）",you:"あなたは ひと です。",desc:"村人や お店の人に のりうつって、{n}に 話しかけよう。"},
+  teki:{name:"てき",long:"てき（モンスター・おばけ）",you:"あなたは てき です。",desc:"モンスターや おばけに のりうつって、{n}の前に 立ちはだかろう。"},
+  kusaki:{name:"くさき",long:"くさき（草・木・キノコ）",you:"あなたは 草木 です。",desc:"草や木、あやしい キノコに のりうつって、{n}に ささやこう。"},
+  mono:{name:"もの",long:"もの（つぼ・看板・宝ばこ など）",you:"あなたは もの です。",desc:"つぼや 看板、宝ばこに のりうつって、{n}を おどろかせよう。"},
+  radio:{name:"トランシーバー",long:"トランシーバー（{n}の 無線機）",you:"あなたは トランシーバー です。",desc:"{n}が 部屋に 入ったとき、無線で 話しかけよう。ナビゲーター役だ。"},
+};
+export function catOf(type){
+  if(["npc","caller","buyer"].includes(type))return"hito";
+  if(["enemy","boss","popghost"].includes(type))return"teki";
+  if(["tuft","carvedtree","plant","mushroom","stump"].includes(type))return"kusaki";
+  return"mono";
+}
 
 export const ROOMS={
-  hub:{name:"はじまりの広場",theme:"town",grid:[1,2],exits:{w:"forest",e:"cafe",n:"ruins"},map:[
+  // ================= だい1だんかい =================
+  hub:{name:"はじまりの広場",stage:1,theme:"town",grid:[1,2],exits:{w:"forest",e:"cafe",n:"ruins"},map:[
     "#########,,#########",
     "#b......f,,f......b#",
     "#.......,,,,.......T",
@@ -25,17 +38,23 @@ export const ROOMS={
     "#bb.....f..f.....bb#",
     "####################"],
    objs:[
-    {id:"gate",type:"gate",x:9,y:0,w:2,h:1,name:"北の門",fns:[{k:"look",t:"かたく とじている。どこかの しかけで ひらくらしい。"}]},
-    {id:"fountain",type:"fountain",x:9,y:2,w:2,h:2,name:"ふんすい",fns:[{k:"look",t:"そこに コインが 5まい しずんでいる。「4ばんめの かず：5」と ほってある。"}]},
-    {id:"caller",type:"caller",x:3,y:2,w:2,h:2,name:"呼び出し屋さん",fns:[{k:"talk",t:"ここは 呼び出し屋。"},{k:"talk",t:"こまったら、だれかを 呼べばいい。声は とどく。"}]},
-    {id:"buyer",type:"buyer",x:15,y:2,w:2,h:2,name:"買取屋さん",fns:[{k:"talk",t:"へんじ、買いとるよ。ひとつ 5コイン。"},{k:"talk",t:"売った へんじは、ちゃんと 相手に とどけてあげる。"}]},
-    {id:"kid",type:"npc",sprite:"kid",x:13,y:7,name:"村の子ども",fns:[{k:"talk",t:"ねえ、知ってる？"},{k:"talk",t:"北の門は、森の おくの 倉庫の しかけで あくんだって。"},{k:"talk",t:"ぼく？ ぼくは ずっと ここに いるよ。"}]},
-    {id:"sign",type:"sign",x:6,y:6,name:"かんばん",fns:[{k:"look",t:"← 森　　カフェ →　　↑ 遺跡（とじている）"}]},
-    {id:"grass1",type:"tuft",x:2,y:4,name:"くさ",fns:[{k:"look",t:null}]},
-    {id:"grass2",type:"tuft",x:17,y:6,name:"くさ",fns:[{k:"look",t:null}]},
-    {id:"barrel",type:"barrel",x:16,y:8,name:"たる",fns:[{k:"look",t:"からっぽの たる。"}]},
+    {id:"gate",type:"gate",x:9,y:0,w:2,h:1,name:"北の門",fns:[{k:"look",t:"かたく とじている。森の おくの 倉庫に しかけが あるらしい。"}],
+      hint:["門として、{n}を とおせんぼ","「ここを とおりたければ…」と じょうけんを 出して"]},
+    {id:"fountain",type:"fountain",x:9,y:2,w:2,h:2,name:"ふんすい",fns:[{k:"look",t:"そこに コインが 5まい しずんでいる。"}],
+      hint:["ふんすいとして、{n}の ねがいごとを 聞いて","コインを なげてくれた 人の 思い出を 話して","「なにか ねがいごと ある？」"]},
+    {id:"caller",type:"caller",x:3,y:2,w:2,h:2,name:"呼び出し屋さん",sprite:"caller",fns:[{k:"talk",t:"ここは 呼び出し屋。"},{k:"talk",t:"だれを 呼ぶかは、きみが きめる。"}],
+      hint:["呼び出し屋として「だれを 呼びたい？」","{n}が いちばん 会いたい人を 当ててみて","自分が 呼ばれたことを よろこんで"]},
+    {id:"buyer",type:"buyer",x:15,y:2,w:2,h:2,name:"買取屋さん",sprite:"buyer",fns:[{k:"talk",t:"へんじ、買いとるよ。ひとつ 5コイン。"},{k:"talk",t:"売った へんじは、ちゃんと 相手に とどけてあげる。"}],
+      hint:["買取屋として、{n}の へんじを 高く 買うと 約束して","「どんな へんじでも 買うよ」と ささやいて"]},
+    {id:"kid",type:"npc",sprite:"kid",x:13,y:7,name:"村の子ども",fns:[{k:"talk",t:"ねえ、知ってる？"},{k:"talk",t:"北の門は、森の おくの 倉庫の しかけで あくんだって。"},{k:"talk",t:"ぼく？ ぼくは ずっと ここに いるよ。"}],
+      hint:["子どもとして、{n}に なぞなぞを 出して","{n}を「おにいちゃん／おねえちゃん」と 呼んで あまえて","子どもの ふりをして、{n}の 子どものころの 話を 聞いて","「いっしょに あそぼうよ」と さそって"]},
+    {id:"sign",type:"sign",x:6,y:6,name:"かんばん",fns:[{k:"look",t:"← 森　　カフェ →　　↑ 遺跡（とじている）"}],
+      hint:["かんばんとして、{n}に 本当の 行き先を 教えて","道案内の ふりをして、ぜんぜん 関係ない 話","「この先、きけん」と おどかして"]},
+    {id:"grass1",type:"tuft",x:2,y:4,name:"くさ",fns:[{k:"look",t:null}],hint:["草として、ふまれた 文句を","草として、{n}の 足音が すきだと ささやいて","風に ゆれながら、ないしょ話"]},
+    {id:"grass2",type:"tuft",x:17,y:6,name:"くさ",fns:[{k:"look",t:null}],hint:["草として、{n}の 足音が すきだと ささやいて","ここで ずっと 待ってた 草として"]},
+    {id:"barrel",type:"barrel",x:16,y:8,name:"たる",fns:[{k:"look",t:"からっぽの たる。"}],hint:["たるの 中に かくれている 人として","からっぽの たるが、{n}に 中身を ねだる"]},
    ]},
-  forest:{name:"しずかな森",theme:"forest",grid:[0,2],exits:{e:"hub",n:"storage"},map:[
+  forest:{name:"しずかな森",stage:1,theme:"forest",grid:[0,2],exits:{e:"hub",n:"storage"},map:[
     "#########,,#########",
     "#TT....T.,,..T..TTT#",
     "#T......,,.........#",
@@ -48,15 +67,19 @@ export const ROOMS={
     "#TT~~~bb....TT....T#",
     "####################"],
    objs:[
-    {id:"traveler",type:"npc",sprite:"traveler",x:5,y:3,name:"旅人",fns:[{k:"talk",t:"やあ。こんなところで 会うなんて。"},{k:"talk",t:"森の 北には 古い倉庫が ある。重いものは、おせば うごく。"},{k:"give",t:"これ、つかって。（5コイン もらった）",item:"coin5"}]},
-    {id:"slime",type:"enemy",sprite:"slime",x:12,y:7,name:"ぷるぷる",enemy:"slime",fns:[{k:"bark",t:"ぷるぷるが ぴょんと とびだした！"},{k:"ask",t:null},{k:"check",t:"ぷるぷるは、たべものの 話に よわい。"},{k:"down",t:"ぷるぷるは まんぞくして、とけていった。"}]},
-    {id:"carve",type:"carvedtree",x:15,y:2,name:"きずのある木",fns:[{k:"look",t:"みきに きざまれている。「1ばんめの かず：3」"}]},
-    {id:"grass1",type:"tuft",x:4,y:7,name:"くさ",fns:[{k:"look",t:null}]},
-    {id:"grass2",type:"tuft",x:10,y:2,name:"くさ",fns:[{k:"look",t:null}]},
-    {id:"rock",type:"rock",x:17,y:7,name:"いし",fns:[{k:"look",t:"ただの いし。"}]},
-    {id:"mush",type:"mushroom",x:7,y:8,name:"キノコ",fns:[{k:"look",t:"あやしい 色の キノコ。たべないでおこう。"}]},
+    {id:"traveler",type:"npc",sprite:"traveler",x:5,y:3,name:"旅人",fns:[{k:"talk",t:"やあ。こんなところで 会うなんて。"},{k:"talk",t:"森の 北には 古い倉庫が ある。重いものは、おせば うごく。"},{k:"give",t:"これ、つかって。（5コイン もらった）",item:"coin5"}],
+      hint:["旅人として、{n}の 旅の 目的を 聞いて","旅先の おみやげ話（ほんとの 近況でも）","コインを わたしながら「むだづかい するなよ」"]},
+    {id:"slime",type:"enemy",sprite:"slime",x:12,y:7,name:"ぷるぷる",enemy:"slime",fns:[{k:"bark",t:"ぷるぷるが ぴょんと とびだした！"},{k:"ask",t:null},{k:"check",t:"ぷるぷるは、たべものの 話に よわい。"},{k:"down",t:"ぷるぷるは まんぞくして、とけていった。"}],
+      hint:["ぷるぷるとして、{n}に すきな たべものを 聞いて","「さいきん なに たべた？」と 質問","とけながら、{n}に さいごの ひとこと"]},
+    {id:"carve",type:"carvedtree",x:15,y:2,name:"きずのある木",fns:[{k:"look",t:"みきに だれかの なまえが きざまれている。"}],
+      hint:["木として、きざまれた なまえの 思い出を","{n}と だれかの 相合傘を きざまれた 木として","何百年も 生きた 木として、{n}に 人生相談"]},
+    {id:"mush",type:"mushroom",x:7,y:8,name:"キノコ",poison:true,fns:[{k:"look",t:"あやしい 色の キノコ。"},{k:"eat",t:null}],
+      hint:["キノコとして「おいしいよ、たべて」と さそって","「たべると 元気に なるよ」と ウソをついて","{n}の すきな たべものの ふりをして","たべられた しゅんかん「ひっかかったな！」"]},
+    {id:"grass1",type:"tuft",x:4,y:7,name:"くさ",fns:[{k:"look",t:null}],hint:["草として、池の 魚の うわさ話","草として、{n}を こっそり おうえん"]},
+    {id:"grass2",type:"tuft",x:10,y:2,name:"くさ",fns:[{k:"look",t:null}],hint:["森の 草として、{n}に 道を おしえて","「キノコは たべちゃ ダメ…いや、たべて」"]},
+    {id:"rock",type:"rock",x:17,y:7,name:"いし",fns:[{k:"look",t:"ただの いし。"}],hint:["いしとして、{n}に かたい 決意を 語って","ずっと うごけない いしの ぐち"]},
    ]},
-  storage:{name:"古い倉庫",theme:"indoor",grid:[0,1],exits:{s:"forest"},map:[
+  storage:{name:"古い倉庫",stage:1,theme:"indoor",grid:[0,1],exits:{s:"forest"},map:[
     "####################",
     "#..................#",
     "#..................#",
@@ -69,16 +92,17 @@ export const ROOMS={
     "#..................#",
     "#########,,#########"],
    objs:[
-    {id:"crateA",type:"crate",x:7,y:5,name:"木ばこ",push:true,fns:[{k:"look",t:"おもい 木ばこ。おせば うごきそう。"}]},
-    {id:"crateB",type:"crate",x:13,y:4,name:"木ばこ",push:true,fns:[{k:"look",t:"おもい 木ばこ。おせば うごきそう。"}]},
+    {id:"crateA",type:"crate",x:7,y:5,name:"木ばこ",push:true,fns:[{k:"look",t:"おもい 木ばこ。おせば うごきそう。"}],hint:["木ばことして「おさないで〜」","木ばことして、おされる たびに ひめい"]},
+    {id:"crateB",type:"crate",x:13,y:4,name:"木ばこ",push:true,fns:[{k:"look",t:"おもい 木ばこ。おせば うごきそう。"}],hint:["木ばことして、{n}に スイッチの 場所を ヒント","「上に おして」と こっそり"]},
     {id:"swA",type:"switch",x:4,y:5,name:"スイッチ",floor:true,fns:[]},
     {id:"swB",type:"switch",x:13,y:2,name:"スイッチ",floor:true,fns:[]},
-    {id:"lever",type:"lever",x:17,y:8,name:"レバー",fns:[{k:"look",t:"木ばこが もとの 場所に もどった。"}]},
-    {id:"graffiti",type:"graffiti",x:2,y:1,name:"らくがき",fns:[{k:"look",t:"かべの らくがき。「3ばんめの かず：1」"}]},
-    {id:"bat",type:"enemy",sprite:"bat",x:15,y:6,name:"コウモリくん",enemy:"bat",fns:[{k:"bark",t:"コウモリくんが キーキー さわいでいる！"},{k:"ask",t:null},{k:"check",t:"コウモリくんは、夜の 話に よわい。"},{k:"down",t:"コウモリくんは うれしそうに とんでいった。"}]},
-    {id:"pot",type:"pot",x:2,y:8,name:"つぼ",fns:[{k:"look",t:null}]},
+    {id:"lever",type:"lever",x:17,y:8,name:"レバー",fns:[{k:"look",t:"木ばこが もとの 場所に もどった。"}],hint:["レバーとして「やりなおしても いいんだよ」","やりなおしたい 思い出を ひとつ"]},
+    {id:"graffiti",type:"graffiti",x:2,y:1,name:"らくがき",fns:[{k:"look",t:"かべの らくがき。「ここに いたよ」"}],hint:["らくがきとして、{n}への 伝言","むかし ここに 来た 人として"]},
+    {id:"bat",type:"enemy",sprite:"bat",x:15,y:6,name:"コウモリくん",enemy:"bat",fns:[{k:"bark",t:"コウモリくんが キーキー さわいでいる！"},{k:"ask",t:null},{k:"check",t:"コウモリくんは、夜の 話に よわい。"},{k:"down",t:"コウモリくんは うれしそうに とんでいった。"}],
+      hint:["コウモリとして「夜 なに してる？」","{n}の ねむれない 夜の 話を 聞いて","夜ふかしな コウモリとして 本音を"]},
+    {id:"pot",type:"pot",x:2,y:8,name:"つぼ",fns:[{k:"look",t:null}],hint:["つぼの 中から {n}を 呼んで","つぼに とじこめられた 人として たすけを"]},
    ]},
-  cafe:{name:"カフェ ゆうぐれ",theme:"cafe",grid:[2,2],exits:{w:"hub"},map:[
+  cafe:{name:"カフェ ゆうぐれ",stage:1,theme:"cafe",grid:[2,2],exits:{w:"hub"},map:[
     "####################",
     "#..................#",
     "#..................#",
@@ -92,15 +116,18 @@ export const ROOMS={
     "####################"],
    objs:[
     {id:"counter",type:"counter",x:6,y:3,w:8,h:1,name:"カウンター",fns:[]},
-    {id:"master",type:"npc",sprite:"master",x:9,y:2,name:"マスター",shop:true,fns:[{k:"talk",t:"いらっしゃい。"},{k:"talk",t:"なにか 買っていくかい？"}]},
-    {id:"menu",type:"menuboard",x:15,y:1,name:"メニュー",fns:[{k:"look",t:"きょうの おすすめ……「2ばんめの かず：7」と 小さく かいてある。"}]},
-    {id:"table1",type:"table",x:4,y:6,name:"テーブル",fns:[{k:"look",t:"ちいさな テーブル。"}]},
-    {id:"aiseki",type:"npc",sprite:"guest",x:5,y:6,name:"相席の人",fns:[{k:"talk",t:"あ、相席 どうぞ。"},{k:"talk",t:"……"},{k:"talk",t:"きみ、だれかに 会いたい顔 してるね。"}]},
-    {id:"table2",type:"table",x:13,y:7,name:"テーブル",fns:[{k:"look",t:"ちいさな テーブル。"}]},
-    {id:"guest2",type:"npc",sprite:"guest2",x:14,y:7,name:"常連さん",fns:[{k:"talk",t:"ここの ナイフは、よく切れるよ。"},{k:"talk",t:"UFOは にげたい時に。トランシーバーは 相手を しらべる時に。"}]},
-    {id:"plant",type:"plant",x:17,y:8,name:"かんようしょくぶつ",fns:[{k:"look",t:null}]},
+    {id:"master",type:"npc",sprite:"master",x:9,y:2,name:"マスター",shop:true,fns:[{k:"talk",t:"いらっしゃい。"},{k:"talk",t:"なにか 買っていくかい？"}],
+      hint:["マスターとして、{n}の いつもの 注文を 当てて","「きょうは なにか あった顔 してるね」","{n}に おすすめの メニューを 考えて"]},
+    {id:"menu",type:"menuboard",x:15,y:1,name:"メニュー",fns:[{k:"look",t:"きょうの おすすめ：ゆうぐれブレンド。"}],hint:["メニューとして、{n}だけの 特別メニューを 読み上げて","{n}の すきな ものを おすすめに"]},
+    {id:"table1",type:"table",x:4,y:6,name:"テーブル",fns:[{k:"look",t:"ちいさな テーブル。"}],hint:["テーブルとして、ここで 話された ひみつを","「ここで いっしょに 食べた 思い出」"]},
+    {id:"aiseki",type:"npc",sprite:"guest",x:5,y:6,name:"相席の人",fns:[{k:"talk",t:"あ、相席 どうぞ。"},{k:"talk",t:"……"},{k:"talk",t:"きみ、だれかに 会いたい顔 してるね。"}],
+      hint:["相席の 知らない人として、{n}に 近況を 聞いて","「さいきん、どう？」から はじめて","知らない人の ふりをして、本当は 知ってる話","相席の人として、{n}の なやみを 聞いて"]},
+    {id:"table2",type:"table",x:13,y:7,name:"テーブル",fns:[{k:"look",t:"ちいさな テーブル。"}],hint:["テーブルの 下に 落ちてる メモとして"]},
+    {id:"guest2",type:"npc",sprite:"guest2",x:14,y:7,name:"常連さん",fns:[{k:"talk",t:"ここの ナイフは、よく切れるよ。"},{k:"talk",t:"UFOは にげたい時に。きみの トランシーバーは、ときどき だれかの 声を ひろうらしい。"}],
+      hint:["常連さんとして、{n}の うわさ話を","「このまえ、きみの 話を 聞いたよ」","{n}に バトルの アドバイス"]},
+    {id:"plant",type:"plant",x:17,y:8,name:"かんようしょくぶつ",fns:[{k:"look",t:null}],hint:["かんようしょくぶつとして、水が ほしいと ねだる","お店の すみで ずっと 見てた 植物として"]},
    ]},
-  ruins:{name:"石の遺跡",theme:"ruins",grid:[1,1],exits:{s:"hub",e:"treasury",n:"darkwood"},map:[
+  ruins:{name:"石の遺跡",stage:1,theme:"ruins",grid:[1,1],exits:{s:"hub",e:"treasury",n:"darkwood"},map:[
     "#########,,#########",
     "#..................#",
     "#..................#",
@@ -113,16 +140,19 @@ export const ROOMS={
     "#..................#",
     "#########,,#########"],
    objs:[
-    {id:"crack",type:"crackrock",x:9,y:0,w:2,h:1,name:"ひびわれた岩",fns:[{k:"look",t:"ひびが 入っている。ハンマーなら こわせそう。"}]},
-    {id:"door",type:"keydoor",x:19,y:5,name:"あいことばの扉",fns:[{k:"look",t:"4ケタの あいことばを 入れる 扉だ。"}]},
-    {id:"statue1",type:"statue",x:4,y:2,name:"石像",fns:[{k:"look",t:"だれかに 似ている 石像。"}]},
-    {id:"statue2",type:"statue",x:15,y:2,name:"石像",fns:[{k:"look",t:"こっちを 見ている 気がする。"}]},
-    {id:"elder",type:"npc",sprite:"elder",x:6,y:7,name:"遺跡の おじいさん",fns:[{k:"talk",t:"扉の あいことばは 4ケタじゃ。"},{k:"talk",t:"1ばんめは 森、2ばんめは カフェ、3ばんめは 倉庫、"},{k:"talk",t:"4ばんめは 広場の ふんすいに ねむっておる。"}]},
-    {id:"tablet",type:"tablet",x:12,y:7,name:"石ばん",fns:[{k:"look",t:"「声は、ものに やどる」と きざまれている。"}]},
-    {id:"grass1",type:"tuft",x:3,y:8,name:"くさ",fns:[{k:"look",t:null}]},
-    {id:"grass2",type:"tuft",x:16,y:8,name:"くさ",fns:[{k:"look",t:null}]},
+    {id:"crack",type:"crackrock",x:9,y:0,w:2,h:1,name:"ひびわれた岩",fns:[{k:"look",t:"ひびが 入っている。ハンマーなら こわせそう。"}],hint:["岩として「たたいて ごらん」と ちょうはつ","われる 前の 最後の ことば"]},
+    {id:"door",type:"keydoor",x:19,y:5,name:"あいことばの扉",fns:[{k:"look",t:"ひとつの 数字を 入れる 扉。「広場の ふんすいに しずむ コインの数」"}],
+      hint:["扉として、あいことばの ヒントを こっそり","「数字は かんたん。ふんすいを 見て」","扉として、{n}に なぞかけ"]},
+    {id:"statue1",type:"statue",x:4,y:2,name:"石像",fns:[{k:"look",t:"だれかに 似ている 石像。"}],hint:["石像として、{n}に そっくりだと 言いはる","石になった 人として、{n}に 伝えたいこと"]},
+    {id:"statue2",type:"statue",x:15,y:2,name:"石像",fns:[{k:"look",t:"こっちを 見ている 気がする。"}],hint:["ずっと {n}を 見ていた 石像として","石像として、{n}の いいところを ひとつ"]},
+    {id:"elder",type:"npc",sprite:"elder",x:6,y:7,name:"遺跡の おじいさん",fns:[{k:"talk",t:"扉の あいことばは、ひとつの 数字じゃ。"},{k:"talk",t:"広場の ふんすいを のぞいて きなされ。"}],
+      hint:["おじいさんとして、{n}に 人生の 教訓を","むかしばなしの ように、{n}との 思い出を 語って","「わしも 若いころは…」と {n}の 若いころの 話"]},
+    {id:"tablet",type:"tablet",x:12,y:7,name:"石ばん",fns:[{k:"look",t:"「声は、ものに やどる」と きざまれている。"}],hint:["石ばんに きざまれた 予言として、{n}の 未来を","古代の ことばで（でたらめでOK）"]},
+    {id:"mush2",type:"mushroom",x:16,y:7,name:"キノコ",poison:true,fns:[{k:"look",t:"ほんのり 光る キノコ。"},{k:"eat",t:null}],
+      hint:["光る キノコとして「たべると 頭が よくなるよ」","「つかれてるでしょ？ たべて」と やさしく","たべられたら「…ごめんね」"]},
+    {id:"grass1",type:"tuft",x:3,y:8,name:"くさ",fns:[{k:"look",t:null}],hint:["遺跡の 草として、ここの 歴史を でっちあげて"]},
    ]},
-  treasury:{name:"ひみつの宝物庫",theme:"indoor",grid:[2,1],exits:{w:"ruins"},map:[
+  treasury:{name:"ひみつの宝物庫",stage:1,theme:"indoor",grid:[2,1],exits:{w:"ruins"},map:[
     "####################",
     "#..................#",
     "#..................#",
@@ -135,12 +165,13 @@ export const ROOMS={
     "#..................#",
     "####################"],
    objs:[
-    {id:"chest",type:"chest",x:10,y:4,name:"宝ばこ",fns:[{k:"get",t:"ハンマーを 手に入れた！ Xキーで ふりおろせる。",item:"hammer"}]},
-    {id:"pot1",type:"pot",x:3,y:2,name:"つぼ",fns:[{k:"look",t:null}]},
-    {id:"pot2",type:"pot",x:16,y:2,name:"つぼ",fns:[{k:"look",t:null}]},
-    {id:"pot3",type:"pot",x:3,y:8,name:"つぼ",fns:[{k:"look",t:"つぼの 中は からっぽ。"}]},
+    {id:"chest",type:"chest",x:10,y:4,name:"宝ばこ",fns:[{k:"get",t:"ハンマーを 手に入れた！ Xキーで ふりおろせる。",item:"hammer"}],
+      hint:["宝ばこの 中で ずっと 待ってた 人として","ハンマーを わたしながら「たたきすぎ ちゅうい」","「これで なにを こわしたい？」"]},
+    {id:"pot1",type:"pot",x:3,y:2,name:"つぼ",fns:[{k:"look",t:null}],hint:["つぼとして「わらないで…」と ふるえて","つぼの 中の ひみつを ささやいて"]},
+    {id:"pot2",type:"pot",x:16,y:2,name:"つぼ",fns:[{k:"look",t:null}],hint:["つぼとして「わって！ わって！」"]},
+    {id:"pot3",type:"pot",x:3,y:8,name:"つぼ",fns:[{k:"look",t:"つぼの 中は からっぽ。"}],hint:["からっぽの つぼが、{n}に 中身を 入れてと たのむ"]},
    ]},
-  darkwood:{name:"くらい森",theme:"dark",grid:[1,0],exits:{s:"ruins",n:"boss"},map:[
+  darkwood:{name:"くらい森",stage:1,theme:"dark",grid:[1,0],exits:{s:"ruins",n:"boss"},map:[
     "#########,,#########",
     "#TTT.....,,.....TTT#",
     "#T.......,,.......T#",
@@ -153,13 +184,100 @@ export const ROOMS={
     "#TT......,,......TT#",
     "#########,,#########"],
    objs:[
-    {id:"guard",type:"npc",sprite:"guard",x:7,y:2,name:"門番",fns:[{k:"talk",t:"この先に ジャックが いる。"},{k:"talk",t:"あいつは、ほんとうは さみしがり なんだ。"},{k:"talk",t:"……いってらっしゃい。"}]},
-    {id:"ghost",type:"enemy",sprite:"ghost",x:13,y:6,name:"さみしいおばけ",enemy:"ghost",fns:[{k:"bark",t:"さみしいおばけが すーっと あらわれた！"},{k:"ask",t:null},{k:"check",t:"さみしいおばけは、思い出話に よわい。"},{k:"down",t:"おばけは ほほえんで、きえていった。"}]},
-    {id:"lamp",type:"lamp",x:11,y:2,name:"ランタン",fns:[{k:"look",t:"あおむらさきの 火が ゆれている。"}]},
-    {id:"grass1",type:"tuft",x:5,y:8,name:"くさ",fns:[{k:"look",t:null}]},
-    {id:"stump",type:"stump",x:14,y:8,name:"きりかぶ",fns:[{k:"look",t:null}]},
+    {id:"guard",type:"npc",sprite:"guard",x:7,y:2,name:"門番",fns:[{k:"talk",t:"この先に ジャックが いる。"},{k:"talk",t:"あいつは、ほんとうは さみしがり なんだ。"},{k:"talk",t:"……いってらっしゃい。"}],
+      hint:["門番として、これから ボスに いどむ {n}に","「ジャックの 弱点は…」と 作戦を","{n}を 送りだす ことば"]},
+    {id:"ghost",type:"enemy",sprite:"ghost",x:13,y:6,name:"さみしいおばけ",enemy:"ghost",fns:[{k:"bark",t:"さみしいおばけが すーっと あらわれた！"},{k:"ask",t:null},{k:"check",t:"さみしいおばけは、思い出話に よわい。"},{k:"down",t:"おばけは ほほえんで、きえていった。"}],
+      hint:["さみしい おばけとして「いっしょに いて」","{n}との 思い出を 質問して","きえる まえに ありがとう"]},
+    {id:"lamp",type:"lamp",x:11,y:2,name:"ランタン",fns:[{k:"look",t:"あおい 火が ゆれている。"}],hint:["ランタンの 火として、{n}の 心を てらすことば"]},
+    {id:"grass1",type:"tuft",x:5,y:8,name:"くさ",fns:[{k:"look",t:null}],hint:["くらい森の 草として、こわい うわさ話"]},
+    {id:"stump",type:"stump",x:14,y:8,name:"きりかぶ",fns:[{k:"look",t:null}],hint:["きりかぶとして、切られる前の 話","「ここで ひと休み していきなよ」"]},
    ]},
-  boss:{name:"ジャックの間",theme:"bossroom",grid:[1,-1],exits:{s:"darkwood"},map:[
+  boss:{name:"ジャックの間",stage:1,theme:"bossroom",grid:[1,-1],exits:{s:"darkwood",n:"hall"},map:[
+    "########,,,,########",
+    "#..................#",
+    "#..................#",
+    "#..................#",
+    "#..................#",
+    "#..................#",
+    "#..................#",
+    "#..................#",
+    "#..................#",
+    "#..................#",
+    "#########,,#########"],
+   objs:[
+    {id:"bigdoor",type:"bigdoor",x:8,y:0,w:4,h:2,name:"大きな扉",fns:[{k:"look",t:"とても 大きな扉。40コインで ひらくらしい。"}],hint:["扉として「その先は こわいぞ」","40コイン ためた {n}を ほめて"]},
+    {id:"jack",type:"boss",sprite:"jack",x:9,y:3,w:2,h:2,name:"ジャック",enemy:"jack",fns:[{k:"appear",t:"……やっと きたか。"},{k:"ask",t:null},{k:"check",t:"ジャックは、ほめられると よわい。"},{k:"angry",t:"ジャックが おこっている！"},{k:"down",t:"……ありがとな。また 来いよ。"}],
+      hint:["ボスとして、{n}を ずっと 待っていた","{n}に 一番 聞きたかった 質問を","ガチギレして","やられて「…楽しかった」"]},
+    {id:"torch1",type:"lamp",x:3,y:2,name:"たいまつ",fns:[{k:"look",t:null}],hint:["たいまつとして、ボス戦を 実況"]},
+    {id:"torch2",type:"lamp",x:16,y:2,name:"たいまつ",fns:[{k:"look",t:null}],hint:["たいまつとして、{n}を おうえん"]},
+   ]},
+
+  // ================= だい2だんかい：おばけやしき（くらい） =================
+  hall:{name:"やしきの 玄関ホール",stage:2,theme:"haunted",dark:true,grid:[1,-2],exits:{s:"boss",w:"library",e:"kitchen",n:"attic"},map:[
+    "########,,,,########",
+    "#..................#",
+    "#..................#",
+    "#..................#",
+    "#..................#",
+    "....................",
+    "#..................#",
+    "#..................#",
+    "#..................#",
+    "#..................#",
+    "#########,,#########"],
+   objs:[
+    {id:"lockdoor",type:"lockdoor",x:8,y:0,w:4,h:1,name:"かぎの かかった扉",fns:[{k:"look",t:"がっちり かぎが かかっている。屋根裏への 扉らしい。"}],hint:["扉の むこうから {n}を 呼んで","「かぎは 本の あいだに…」"]},
+    {id:"butler",type:"npc",sprite:"butler",x:6,y:4,name:"しつじ",fns:[{k:"talk",t:"ようこそ、おきゃくさま。"},{k:"talk",t:"屋根裏の かぎは、書斎の どこかに。"},{k:"talk",t:"……お化けには、お気をつけて。"}],
+      hint:["しつじとして、{n}を うやうやしく 出むかえて","「おきゃくさまの ことは、なんでも 知っております」","しつじの ふりして ちょっと からかう"]},
+    {id:"painting",type:"painting",x:14,y:1,name:"肖像画",fns:[{k:"look",t:"こわい顔の 肖像画。目が うごいた 気がする。"}],hint:["肖像画として、{n}を じっと 見つめる 声","「わたしの 若いころに そっくり」"]},
+    {id:"candle1",type:"candle",x:3,y:2,name:"しょくだい",fns:[{k:"look",t:null}],hint:["ろうそくの 火として「もうすぐ きえちゃう…」"]},
+    {id:"candle2",type:"candle",x:16,y:7,name:"しょくだい",fns:[{k:"look",t:null}],hint:["ろうそくとして、{n}を あんしんさせて"]},
+    {id:"pop1",type:"popghost",x:12,y:6,name:"びっくりおばけ",fns:[{k:"pop",t:"ばあっ！！"},{k:"talk",t:"……おどろいた？"}],hint:["思いっきり「ばあっ！！」","おどろかせたあと、{n}の 反応を からかう","おばけとして、本当は さみしい 話"]},
+    {id:"pop2",type:"popghost",x:4,y:8,name:"びっくりおばけ",fns:[{k:"pop",t:"うらめしや〜！"},{k:"talk",t:"……ふふふ。"}],hint:["「うらめしや〜」の かわりに、{n}への うらみ（軽めに）","おどろかせて「ごめんごめん」"]},
+   ]},
+  library:{name:"ほこりの 書斎",stage:2,theme:"haunted",dark:true,grid:[0,-2],exits:{e:"hall"},map:[
+    "####################",
+    "#..................#",
+    "#..................#",
+    "#..................#",
+    "#..................#",
+    "...................#",
+    "#..................#",
+    "#..................#",
+    "#..................#",
+    "#..................#",
+    "####################"],
+   objs:[
+    {id:"shelf1",type:"bookshelf",x:2,y:1,w:3,h:1,name:"本だな",fns:[{k:"look",t:"ぶあつい 本ばかり。"}],hint:["本として、{n}の 日記を 読み上げる ふり","{n}に おすすめの 本を"]},
+    {id:"shelf2",type:"bookshelf",x:8,y:1,w:3,h:1,name:"本だな",key:true,fns:[{k:"get",t:"本の あいだから、ふるい かぎが 出てきた！"}],hint:["かぎを わたしながら、{n}に ひとこと","「その かぎで、なにを ひらく？」"]},
+    {id:"shelf3",type:"bookshelf",x:14,y:1,w:3,h:1,name:"本だな",fns:[{k:"look",t:"「声の やどる せかい」という 本が ある。"}],hint:["本として、このせかいの なぞを 語って"]},
+    {id:"desk",type:"table",x:9,y:6,name:"つくえ",fns:[{k:"look",t:"かきかけの 手紙。「あなたが いなくても……」"}],hint:["かきかけの 手紙を 読み上げて（{n}あて）","手紙の つづきを 考えて"]},
+    {id:"pop3",type:"popghost",x:15,y:6,name:"びっくりおばけ",fns:[{k:"pop",t:"しーっ！ ここは 図書室だよ！"},{k:"talk",t:"……本は しずかに 読もうね。"}],hint:["図書室の おばけとして「しーっ！」","{n}に 本の 感想を 聞いて"]},
+    {id:"pop4",type:"popghost",x:4,y:7,name:"びっくりおばけ",fns:[{k:"pop",t:"ばあっ！"},{k:"talk",t:"……かぎは まんなかの 本だなだよ。"}],hint:["おどろかせたあと、ヒントを くれる おばけ"]},
+    {id:"candle3",type:"candle",x:17,y:8,name:"しょくだい",fns:[{k:"look",t:null}],hint:["ろうそくとして、ないしょ話"]},
+   ]},
+  kitchen:{name:"つめたい 台所",stage:2,theme:"haunted",dark:true,grid:[2,-2],exits:{w:"hall"},map:[
+    "####################",
+    "#..................#",
+    "#..................#",
+    "#..................#",
+    "#..................#",
+    "...................#",
+    "#..................#",
+    "#..................#",
+    "#..................#",
+    "#..................#",
+    "####################"],
+   objs:[
+    {id:"stew",type:"stew",x:9,y:2,w:2,h:1,name:"あやしい スープ",poison:true,fns:[{k:"look",t:"ぐつぐつ にえる スープ。いい におい……？"},{k:"eat",t:null}],
+      hint:["スープとして「あったかいよ、のんで」","{n}の すきな 料理の ふりをして","「ひとくちだけ」と しつこく","のまれたら「…まずかった？」"]},
+    {id:"chef",type:"enemy",sprite:"chef",x:14,y:5,name:"おばけシェフ",enemy:"chef",fns:[{k:"bark",t:"おばけシェフが 包丁を ならしている！"},{k:"ask",t:null},{k:"check",t:"おばけシェフは、おふくろの味の 話に よわい。"},{k:"down",t:"シェフは「ごちそうさま」と きえていった。"}],
+      hint:["シェフとして「すきな 料理は？」","{n}の おふくろの味を 聞いて","「さいきん ちゃんと 食べてる？」"]},
+    {id:"mush3",type:"mushroom",x:4,y:7,name:"キノコ",poison:true,fns:[{k:"look",t:"なべに 入れわすれた キノコ。"},{k:"eat",t:null}],hint:["「ナマで いけるよ」と さそって","キノコとして、{n}に 食べられたい 理由を"]},
+    {id:"pop5",type:"popghost",x:6,y:4,name:"びっくりおばけ",fns:[{k:"pop",t:"つまみぐい するなーっ！"},{k:"talk",t:"……あ、ごめん。"}],hint:["「つまみぐい するなー！」","おどろかせて、{n}の 食生活に ダメ出し"]},
+    {id:"candle4",type:"candle",x:2,y:2,name:"しょくだい",fns:[{k:"look",t:null}],hint:["ろうそくとして、スープを 飲むなと 警告"]},
+   ]},
+  attic:{name:"屋根裏",stage:2,theme:"haunted",dark:true,grid:[1,-3],exits:{s:"hall"},map:[
     "####################",
     "#..................#",
     "#..................#",
@@ -172,13 +290,15 @@ export const ROOMS={
     "#..................#",
     "#########,,#########"],
    objs:[
-    {id:"bigdoor",type:"bigdoor",x:8,y:0,w:4,h:2,name:"大きな扉",fns:[{k:"look",t:"とても 大きな扉。40コインで ひらくらしい。"}]},
-    {id:"jack",type:"boss",sprite:"jack",x:9,y:3,w:2,h:2,name:"ジャック",enemy:"jack",fns:[{k:"appear",t:"……やっと きたか。"},{k:"ask",t:null},{k:"check",t:"ジャックは、ほめられると よわい。"},{k:"angry",t:"ジャックが おこっている！"},{k:"down",t:"……ありがとな。また 来いよ。"}]},
-    {id:"torch1",type:"lamp",x:3,y:2,name:"たいまつ",fns:[{k:"look",t:null}]},
-    {id:"torch2",type:"lamp",x:16,y:2,name:"たいまつ",fns:[{k:"look",t:null}]},
+    {id:"lady",type:"boss",sprite:"lady",x:9,y:3,w:2,h:2,name:"やしきの 主",enemy:"lady",fns:[{k:"appear",t:"……ずいぶん、まったのよ。"},{k:"ask",t:null},{k:"check",t:"やしきの 主は、「また来る」という 約束に よわい。"},{k:"angry",t:"やしきが ゆれている！"},{k:"down",t:"……また、あそびに きてね。"}],
+      hint:["やしきの主として、{n}を ずっと 待っていた","{n}に「わたしのこと 忘れてた？」","やられて「また 来てね」"]},
+    {id:"candle5",type:"candle",x:4,y:2,name:"しょくだい",fns:[{k:"look",t:null}],hint:["ろうそくとして、ボス戦を 見守る"]},
+    {id:"candle6",type:"candle",x:15,y:2,name:"しょくだい",fns:[{k:"look",t:null}],hint:["ろうそくとして、{n}を おうえん"]},
+    {id:"pop6",type:"popghost",x:3,y:7,name:"びっくりおばけ",fns:[{k:"pop",t:"ここまで 来たのー！？"},{k:"talk",t:"がんばってね。"}],hint:["最後の おばけとして、おどろかせて はげます"]},
    ]},
 };
-export const ROOM_ORDER=["hub","forest","storage","cafe","ruins","treasury","darkwood","boss"];
+export const ROOM_ORDER=["hub","forest","storage","cafe","ruins","treasury","darkwood","boss","hall","library","kitchen","attic"];
+export const STAGE_START={1:["hub",160,128],2:["hall",160,150]};
 
 // 敵
 export const ENEMIES={
@@ -190,26 +310,47 @@ export const ENEMIES={
     re:["……あったかいね","すーっと 心が かるくなった","もう さみしくない かも"]},
   jack:{hp:5,coins:20,boss:true,qs:["なんで ここまで 来た？","ほんとは だれに 会いたい？","だれかに 言えてないこと、ある？","いまの じぶんを ほめるなら？","さいごに ひとつ。いま、げんき？"],
     re:["……ふうん","そういうとこ、きらいじゃない","おまえ、いいやつだな","……まいったな"]},
+  chef:{hp:3,coins:12,qs:["すきな 料理は？","おふくろの味って なに？","さいきん ちゃんと 食べてる？","だれかに 作ってあげたい 料理は？"],
+    re:["うまそうだ……","わかる、わかるよ","腹が へってきた"]},
+  lady:{hp:6,coins:25,boss:true,qs:["わたしのこと、おぼえてる？","さいきん だれかに 会いにいった？","会えなくなった 人って いる？","その人に、なんて 言いたい？","また、ここに 来てくれる？","さいごに。いまの きみは、だいじょうぶ？"],
+    re:["……そう","やさしいのね","あら、うれしい","……ずっと、ききたかったの"]},
 };
 
-// 店
+// 店（トランシーバーは さいしょから 持っている）
 export const SHOP=[
   {id:"knife",name:"ナイフ",price:10,desc:"タイピング なしで こうげき（1かい）"},
-  {id:"radio",name:"トランシーバー",price:15,desc:"相手を しらべる（なんども）"},
   {id:"ufo",name:"UFO",price:10,desc:"バトルから にげる（1かい）"},
 ];
 
-// 録音のヒント（{n}=プレイヤーの名前, {o}=もの・キャラの名前）
+// 種類ごとの ヒント（もの ごとの ヒント h が 先に出る）
 export const HINTS={
-  talk:["{o}として {n}に 話しかけて","道を おしえるふりして {n}の 近況を きいて","{n}の 口ぐせを まねして","{o}のセリフを ぜんぶ 無視して、言いたいこと","{n}を ちょっと からかって","{n}に 感謝してること、さらっと"],
-  give:["アイテムを わたしながら ひとこと","「これ、つかって」の かわりに","{n}に あげたいもの の話"],
-  look:["{o}に なりきって {n}に 話しかけて","{o}の 中から {n}を 呼んで","草として ささやいて","{n}が これを しらべると 思って ひとこと","ここに 来た {n}への ごほうびの ことば"],
-  bark:["{n}に 本気で 吠えて！","出会えて うれしい モンスター として","{n}を おどろかせて"],
-  ask:["{n}に 質問を ぶつけて（さいきん どう？ など）","ふだん 聞けないことを 聞いてみて","{n}の なやみを 聞きだして","{n}に「ほんとは どう思ってる？」"],
-  check:["{n}の 弱点を ばらして","{n}の いいところを こっそり","{o}の ひみつを ささやいて"],
-  down:["やられる 最後の ひとこと","{n}に たおされて 本望です","「また 会おう」の かわりに"],
-  get:["これを 手に入れた {n}に ひとこと","宝ばこの 中で ずっと まってた 人として"],
-  appear:["ボスとして 登場！ {n}に ひとこと","{n}を ずっと 待っていた 人として"],
+  talk:["{o}として {n}に 話しかけて","{o}の セリフを 無視して、言いたいこと","{n}に 感謝してること、さらっと"],
+  give:["アイテムを わたしながら ひとこと"],
+  look:["{o}に なりきって {n}に 話しかけて","{o}の 中から {n}を 呼んで"],
+  bark:["{n}に 本気で 吠えて！","{n}を おどろかせて"],
+  ask:["{n}に 質問を ぶつけて（さいきん どう？ など）","ふだん 聞けないことを 聞いてみて","{n}に「ほんとは どう思ってる？」"],
+  check:["{n}の 弱点を ばらして","{n}の いいところを こっそり"],
+  down:["やられる 最後の ひとこと","{n}に たおされて 本望です"],
+  get:["これを 手に入れた {n}に ひとこと"],
+  appear:["ボスとして 登場！ {n}に ひとこと"],
   angry:["{n}に ガチギレして","ほんとは おこってること を ここで"],
-  any:["{n}に 怒ってること、ぶっちゃけて","{n}に ありがとう","{n}、あのときは ごめん","最近の 近況報告","{n}の 未来に 言っておきたいこと"],
+  eat:["たべられた しゅんかん「ひっかかったな！」","たべられて「…ごめんね」","「どう？ おいしかった？」"],
+  pop:["思いっきり おどろかせて！","「ばあっ！」の かわりに {n}の 名前を さけぶ"],
+  enter:["{r}に 入った {n}に、無線で 話しかけて","{r}の 攻略ヒントを（でたらめでも）","「こちら ○○、{n}、きこえるか？」","{n}の いまの 気分を 当てて"],
+  radio:["バトル中の {n}に、無線で 作戦を","「そいつの 弱点は…」と ささやいて","「がんばれ、{n}！」"],
+};
+// トランシーバーの 部屋ごとの ヒント
+export const RADIO_HINTS={
+  hub:["冒険を はじめる {n}に「こちら本部」","呼び出し屋さんの うわさ"],
+  forest:["「森の キノコは たべるなよ…いや、たべろ」","森で 迷ってないか 心配して"],
+  storage:["倉庫番の コツを 無線で","「その木ばこ、重そうだな」"],
+  cafe:["「ちょっと 休んでいけよ」","カフェで {n}が いつも 注文しそうな もの"],
+  ruins:["あいことばの ヒントを こっそり","遺跡の ふんいきを 実況"],
+  treasury:["「宝ばこ、あけるなよ…絶対あけるなよ」"],
+  darkwood:["ボスの 前の {n}を 落ちつかせて","「この先、ジャックが いるぞ」"],
+  boss:["ボス戦 直前の 作戦会議","「勝ったら ○○しよう」"],
+  hall:["おばけやしきに 入った {n}を こわがらせて","「ザザッ……こちら……きこえる……？」と ホラーっぽく"],
+  library:["「本の あいだに なにか ある…」","しずかに ささやいて"],
+  kitchen:["「スープは のむなよ」","「おなか すいてない？」と ゆうわく"],
+  attic:["最後の ボスの前の {n}に、伝えたいこと"],
 };
