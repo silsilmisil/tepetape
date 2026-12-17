@@ -1,0 +1,150 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===== TepeTape（そのまま） =====
+    match /tapes/{code} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if code.size() == 6
+        && request.resource.data.keys().hasOnly(['to', 'count', 'createdAt', 'phones'])
+        && request.resource.data.phones is list
+        && request.resource.data.phones.size() <= 40;
+      allow update, delete: if false;
+      match /voices/{vid} {
+        allow get: if true;
+        allow list: if false;
+        allow create: if request.resource.data.keys().hasOnly(['pcm', 'n'])
+          && request.resource.data.pcm is bytes
+          && request.resource.data.pcm.size() < 600000;
+        allow update, delete: if false;
+      }
+    }
+
+    // ===== TepeBox（そのまま） =====
+    match /worlds/{code} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if code.size() == 6
+        && request.resource.data.keys().hasOnly(['name', 'createdAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 20;
+      allow update, delete: if false;
+      match /notes/{vid} {
+        allow get, list: if true;
+        allow create: if request.resource.data.keys().hasOnly(['p', 'n', 'item', 'createdAt'])
+          && (!('p' in request.resource.data) || (request.resource.data.p is list && request.resource.data.p.size() == 3))
+          && (!('n' in request.resource.data) || (request.resource.data.n is list && request.resource.data.n.size() == 3))
+          && (!('item' in request.resource.data) || request.resource.data.item is int);
+        allow update, delete: if false;
+      }
+      match /voices/{vid} {
+        allow get: if true;
+        allow list: if false;
+        allow create: if request.resource.data.keys().hasOnly(['pcm', 'item'])
+          && request.resource.data.pcm is bytes
+          && request.resource.data.pcm.size() < 600000;
+        allow update, delete: if false;
+      }
+    }
+
+    // ===== Heyjack（新しく追加） =====
+    match /heyjack/{code} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if code.size() == 6
+        && request.resource.data.keys().hasOnly(['name', 'room', 'createdAt', 'at'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 20;
+      // プレイヤーが いまいる部屋 だけ 書きかえられる（録音する人の「いま ここ」用）
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['room', 'at'])
+        && request.resource.data.room is string && request.resource.data.room.size() <= 20;
+      allow delete: if false;
+
+      // どの「はたらき」に 声が やどっているか（軽い）
+      match /notes/{vid} {
+        allow get, list: if true;
+        allow create: if request.resource.data.keys().hasOnly(['slot', 'createdAt'])
+          && request.resource.data.slot is string && request.resource.data.slot.size() <= 60;
+        allow update, delete: if false;
+      }
+      // 声のデータ本体（30秒で約480KB）
+      match /voices/{vid} {
+        allow get: if true;
+        allow list: if false;
+        allow create: if request.resource.data.keys().hasOnly(['pcm'])
+          && request.resource.data.pcm is bytes
+          && request.resource.data.pcm.size() < 600000;
+        allow update, delete: if false;
+      }
+      // プレイヤーの へんじ
+      match /replies/{rid} {
+        allow get: if true;
+        allow list: if false;
+        allow create: if request.resource.data.keys().hasOnly(['pcm', 'to', 'slot', 'createdAt'])
+          && request.resource.data.pcm is bytes
+          && request.resource.data.pcm.size() < 600000;
+        allow update, delete: if false;
+      }
+      // 売ったへんじの まとまり（返事集のURL）
+      match /batches/{bid} {
+        allow get: if true;
+        allow list: if false;
+        allow create: if request.resource.data.keys().hasOnly(['ids', 'createdAt'])
+          && request.resource.data.ids is list && request.resource.data.ids.size() <= 200;
+        allow update, delete: if false;
+      }
+    }
+
+    // ===== They make my world（新しく追加） =====
+    match /tmmw/{code} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if code.size() == 6
+        && request.resource.data.keys().hasOnly(['name', 'createdAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 20;
+      allow update, delete: if false;
+
+      // 分身（AI）。あとから更新できるのは、作った人（key を知っている人）だけ
+      match /ais/{aid} {
+        allow get, list: if true;
+        allow create: if aid.size() <= 20
+          && request.resource.data.keys().hasOnly(['name', 'group', 'look', 'main', 'wants', 'routines', 'joins', 'key', 'createdAt', 'updatedAt'])
+          && request.resource.data.name is string && request.resource.data.name.size() <= 16
+          && request.resource.data.group is string && request.resource.data.group.size() <= 16
+          && request.resource.data.wants is list && request.resource.data.wants.size() <= 8
+          && request.resource.data.routines is list && request.resource.data.routines.size() <= 30
+          && request.resource.data.joins is list && request.resource.data.joins.size() <= 60
+          && request.resource.data.key is string;
+        allow update: if request.resource.data.key == resource.data.key
+          && request.resource.data.keys().hasOnly(['name', 'group', 'look', 'main', 'wants', 'routines', 'joins', 'key', 'createdAt', 'updatedAt'])
+          && request.resource.data.name.size() <= 16
+          && request.resource.data.routines.size() <= 30;
+        allow delete: if false;
+      }
+      // 声のデータ（20秒で約320KB）
+      match /voices/{vid} {
+        allow get: if true;
+        allow list: if false;
+        allow create: if request.resource.data.keys().hasOnly(['pcm'])
+          && request.resource.data.pcm is bytes
+          && request.resource.data.pcm.size() < 600000;
+        allow update, delete: if false;
+      }
+      // うわさ掲示板（だれでも 貼れて、だれでも はがせる）
+      match /rumors/{rid} {
+        allow get, list: if true;
+        allow create: if request.resource.data.keys().hasOnly(['text', 'groups', 'by', 'color', 'x', 'y', 'rot', 'createdAt'])
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 140
+          && request.resource.data.groups is list && request.resource.data.groups.size() <= 20;
+        allow update: if false;
+        allow delete: if true;
+      }
+    }
+  }
+}

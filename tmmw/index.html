@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>They make my world</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<!-- TepeTapeと同じ設定ファイル（ひとつ上のフォルダ）。このフォルダにも置けばそちらが優先 -->
+<script src="../firebase-config.js"></script>
+<script src="firebase-config.js"></script>
+<style>
+:root{--shu:#e8452c;--shuD:#c43a22;--ink:#1d1d1f;--sky:#eaf6ff;--sea:#2f7fc8;--grass:#8fd06a;--card:#fff;--sat:env(safe-area-inset-top);--sab:env(safe-area-inset-bottom)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;font-family:"M PLUS Rounded 1c","Hiragino Maru Gothic ProN",sans-serif;color:var(--ink)}
+body{overflow:hidden;background:var(--sea);-webkit-user-select:none;user-select:none;touch-action:none}
+body.mk{overflow:auto;touch-action:auto;background:linear-gradient(#bfe6ff,#eaf6ff 40%,#e6f6da)}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer;border:none;background:none}
+input,textarea,select{font:inherit;color:inherit}
+#cv{position:fixed;inset:0;display:block}
+
+/* タイトル */
+#title{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;z-index:10;background:rgba(234,246,255,.35);backdrop-filter:blur(1px)}
+#title h1{margin:0;font-weight:800;font-size:clamp(32px,6vw,60px);letter-spacing:.02em;color:#fff;text-shadow:0 3px 0 var(--shu),0 8px 24px rgba(0,0,0,.18)}
+#tCont{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:90vw}
+.tw{background:#fff;border-radius:999px;padding:10px 22px;font-weight:800;box-shadow:0 4px 0 rgba(0,0,0,.12)}
+.tw:hover{background:var(--shu);color:#fff}
+.tNew{display:flex;gap:8px;background:#fff;border-radius:999px;padding:6px;box-shadow:0 4px 0 rgba(0,0,0,.12)}
+.tNew input{border:none;outline:none;padding:6px 14px;width:min(220px,46vw);font-size:17px;background:transparent}
+.go{background:var(--shu);color:#fff;border-radius:999px;padding:8px 20px;font-weight:800}
+.go:disabled{opacity:.35;cursor:default}
+
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:5}
+#menuBtn{pointer-events:auto;position:absolute;left:calc(12px + env(safe-area-inset-left));top:calc(10px + var(--sat));width:46px;height:46px;border-radius:50%;background:#fff;box-shadow:0 3px 0 rgba(0,0,0,.15);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+#menuBtn i{display:block;width:20px;height:3px;border-radius:2px;background:var(--ink)}
+#pocket{position:absolute;right:calc(14px + env(safe-area-inset-right));top:calc(12px + var(--sat));display:flex;gap:8px}
+#pocket span{background:#fff;border-radius:999px;padding:4px 12px 4px 6px;display:flex;align-items:center;gap:4px;font-weight:800;box-shadow:0 3px 0 rgba(0,0,0,.12)}
+#pocket canvas{width:26px;height:26px}
+#aBtn{pointer-events:auto;position:absolute;right:calc(26px + env(safe-area-inset-right));bottom:calc(26px + var(--sab));width:84px;height:84px;border-radius:50%;background:rgba(255,255,255,.85);border:5px solid rgba(255,255,255,.6);box-shadow:0 4px 0 rgba(0,0,0,.15);transition:transform .1s}
+#aBtn::after{content:"";position:absolute;inset:22px;border-radius:50%;background:var(--shu);opacity:.35;transition:opacity .2s}
+#aBtn.hot::after{opacity:1;animation:pulse 1s infinite}
+#aBtn:active{transform:scale(.92)}
+@keyframes pulse{50%{transform:scale(1.15)}}
+#stick{position:fixed;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;background:rgba(255,255,255,.25);border:3px solid rgba(255,255,255,.6);z-index:6;pointer-events:none}
+#knob{position:absolute;left:50%;top:50%;width:48px;height:48px;border-radius:50%;background:#fff;transform:translate(-50%,-50%)}
+#rotate{position:fixed;inset:0;z-index:50;background:var(--sea);display:flex;align-items:center;justify-content:center}
+#rotate i{width:54px;height:94px;border:6px solid #fff;border-radius:12px;animation:rot 2s ease-in-out infinite}
+@keyframes rot{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+
+/* パネル共通 */
+.ov{position:fixed;inset:0;z-index:30;background:rgba(20,50,80,.35);display:flex;align-items:center;justify-content:center;padding:16px}
+.panel{background:#fff;border-radius:22px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.2);position:relative;max-width:94vw}
+.x{position:absolute;right:10px;top:8px;width:36px;height:36px;border-radius:50%;font-size:22px;line-height:1;background:#f1f1f1}
+#menu .panel{width:min(460px,94vw);display:flex;flex-direction:column;gap:14px;align-items:stretch}
+#menuName{margin:0;font-size:20px;font-weight:800;padding-right:40px}
+.link{display:flex;align-items:center;gap:8px;background:#f4f7fa;border-radius:14px;padding:8px}
+.link canvas{width:60px;height:40px;flex:none}
+.link input{flex:1;min-width:0;border:none;background:transparent;font-size:13px;outline:none}
+.cp{width:40px;height:40px;border-radius:12px;background:var(--shu);color:#fff;font-size:18px;flex:none}
+.cp.done{background:#4fae5a}
+.cp.done::before{content:"✓"}.cp:not(.done)::before{content:"⧉"}
+.mrow{display:flex;gap:10px}
+.mrow button{flex:1;background:#f4f7fa;border-radius:14px;padding:12px;font-weight:800}
+
+/* 録音 */
+#rec{z-index:60}
+#rec .panel{width:min(340px,90vw);display:flex;flex-direction:column;align-items:center;gap:16px;padding:28px 18px 22px}
+#rLabel:empty{display:none}
+.rbig{width:96px;height:96px;border-radius:50%;background:#fff;border:6px solid var(--shu);display:flex;align-items:center;justify-content:center}
+.rbig i{display:block;width:40px;height:40px;border-radius:50%;background:var(--shu)}
+#rStop i{border-radius:6px;width:32px;height:32px}
+#rStop{background:var(--shu)}#rStop i{background:#fff}
+#rDone{display:flex;gap:14px}
+#rDone button{width:64px;height:64px;border-radius:50%;background:#f1f1f1;font-size:26px}
+#rOk{background:var(--shu)!important;color:#fff}
+#rBar{width:100%;height:8px;border-radius:4px;background:#f1f1f1;overflow:hidden}
+#rFill{height:100%;width:0;background:var(--shu)}
+#rErr{color:var(--shu);font-weight:800}
+
+/* うわさ掲示板 */
+#board{z-index:40;padding:10px}
+#board .cork{position:relative;width:min(980px,96vw);height:min(680px,88vh);border-radius:18px;border:12px solid #b98552;background:#d8a96a radial-gradient(rgba(120,70,20,.18) 1px,transparent 1.5px) 0 0/9px 9px;box-shadow:0 12px 30px rgba(0,0,0,.3);overflow:hidden}
+#bdWall{position:absolute;inset:0}
+.note{position:absolute;width:min(180px,34%);min-height:110px;padding:22px 12px 12px;box-shadow:0 6px 10px rgba(0,0,0,.18);font-size:15px;line-height:1.5;transition:transform .2s,opacity .25s;cursor:pointer}
+.note p{margin:0;white-space:pre-wrap;word-break:break-word;max-height:7.5em;overflow:hidden}
+.note.big{z-index:5;transform:scale(1.35)!important}
+.note.big p{max-height:none}
+.note small{display:block;margin-top:8px;font-size:11px;opacity:.6}
+.note .pin{position:absolute;left:50%;top:6px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--shu);box-shadow:0 2px 2px rgba(0,0,0,.3)}
+.note .nx{position:absolute;right:4px;top:2px;width:26px;height:26px;font-size:18px;opacity:.45}
+.note.gone{opacity:0;transform:scale(.6)!important}
+#bdClose{position:absolute;right:12px;top:12px;z-index:6;background:#fff}
+#bdAdd{position:absolute;right:18px;bottom:18px;z-index:6;width:64px;height:64px;border-radius:50%;background:var(--shu);color:#fff;font-size:34px;box-shadow:0 4px 0 var(--shuD)}
+#compose{z-index:45}
+#compose .panel{width:min(380px,92vw);display:flex;flex-direction:column;gap:12px}
+#cpText{width:100%;height:140px;border:none;border-radius:4px;padding:14px;font-size:17px;resize:none;outline:none;box-shadow:0 4px 10px rgba(0,0,0,.12);margin-top:22px}
+#cpColors{display:flex;gap:10px}
+.sw{width:34px;height:34px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px #ddd}
+.sw.on{box-shadow:0 0 0 3px var(--ink)}
+#cpGroups{display:flex;flex-wrap:wrap;gap:8px}
+#cpOk{align-self:flex-end;font-size:22px;width:64px;height:48px}
+
+/* チップ */
+.chip{background:#fff;border:2px solid #dfe6ec;border-radius:999px;padding:6px 14px;font-weight:800;font-size:14px}
+.chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.chip.add{width:40px;padding:6px 0}
+.chip.sm{padding:3px 9px;font-size:12px}
+.chipIn{border:2px solid var(--ink);border-radius:999px;padding:6px 12px;width:140px;outline:none;font-weight:800;font-size:14px}
+
+/* AI作成側（縦） */
+#maker{max-width:520px;margin:0 auto;padding:calc(14px + var(--sat)) 14px calc(110px + var(--sab))}
+.mkHead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+#mkWorld{font-weight:800;font-size:18px;background:#fff;border-radius:999px;padding:6px 16px 6px 12px;display:flex;align-items:center;gap:8px}
+#mkWorld::before{content:"";width:18px;height:18px;border-radius:50%;background:var(--grass);box-shadow:inset -4px -3px 0 #4aa3e0}
+#mkBoard{width:56px;height:46px;border-radius:10px;border:5px solid #b98552;background:#d8a96a;position:relative;box-shadow:0 3px 0 rgba(0,0,0,.15)}
+#mkBoard::before,#mkBoard::after{content:"";position:absolute;width:14px;height:14px;top:7px;background:#fff59a;transform:rotate(-8deg)}
+#mkBoard::before{left:5px}#mkBoard::after{right:5px;background:#ffc9d6;transform:rotate(7deg)}
+.card{background:#fff;border-radius:22px;padding:14px;margin-bottom:12px;box-shadow:0 3px 0 rgba(0,0,0,.06)}
+.card h3{margin:0 0 10px;font-size:14px;color:#7a8794;font-weight:800;display:flex;align-items:center;gap:6px}
+.who{display:flex;gap:12px;align-items:stretch}
+.lookBox{position:relative;width:132px;flex:none}
+#mkLook{width:132px;height:132px;display:block;background:#f4faf0;border-radius:18px}
+#mkDice{position:absolute;right:6px;bottom:6px;width:44px;height:44px;border-radius:12px;background:#fff;box-shadow:0 3px 0 rgba(0,0,0,.15);font-size:26px;line-height:1}
+#mkDice.spin{animation:spin .4s}
+@keyframes spin{to{transform:rotate(360deg)}}
+.whoR{flex:1;display:flex;flex-direction:column;gap:10px;min-width:0}
+#mkName{border:2px solid #dfe6ec;border-radius:14px;padding:10px 14px;font-size:18px;font-weight:800;outline:none;width:100%}
+#mkName:focus{border-color:var(--ink)}
+#mkGroups{display:flex;flex-wrap:wrap;gap:6px}
+#mkMap{width:100%;display:block;border-radius:16px;cursor:pointer}
+.row{display:flex;align-items:center;gap:8px;padding:8px 4px;border-top:1px solid #f0f2f4;flex-wrap:wrap}
+.row:first-child{border-top:none}
+.row .nm{font-weight:800;flex:1;min-width:70px}
+.row .opts{display:flex;gap:4px;flex-wrap:wrap;flex-basis:100%;order:9;padding-left:48px}
+.sel{border:2px solid #dfe6ec;border-radius:10px;padding:4px 6px;max-width:130px}
+.vw{display:flex;gap:4px;align-items:center}
+.vb{width:42px;height:42px;border-radius:50%;border:3px solid var(--shu);display:flex;align-items:center;justify-content:center;background:#fff}
+.vb .dot{width:16px;height:16px;border-radius:50%;background:var(--shu)}
+.vb.has{background:var(--shu)}
+.vb .play{width:0;height:0;border-left:13px solid #fff;border-top:8px solid transparent;border-bottom:8px solid transparent;margin-left:3px}
+.vb.need{animation:pulse 1s infinite}
+.vr{width:30px;height:30px;border-radius:50%;background:#f1f1f1;font-size:16px}
+.rx{width:30px;height:30px;border-radius:50%;font-size:20px;color:#aab}
+.gt{width:40px;height:40px;border-radius:12px;background:#f1f1f1;opacity:.45;display:flex;align-items:center;justify-content:center}
+.gt.on{opacity:1;background:#fff;box-shadow:0 0 0 3px var(--ink)}
+.tg{width:54px;height:32px;border-radius:999px;background:#dfe6ec;position:relative;transition:background .2s}
+.tg i{position:absolute;left:4px;top:4px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .2s}
+.tg.on{background:var(--shu)}.tg.on i{left:26px}
+.plus{width:100%;margin-top:6px;border:2px dashed #cfd8e0;border-radius:14px;padding:8px;font-size:22px;color:#9aa7b4}
+#picker{z-index:35;align-items:flex-end;padding:0}
+#picker .panel{width:100%;max-width:520px;border-radius:22px 22px 0 0;padding:20px 14px calc(20px + var(--sab))}
+#pkGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;margin-top:20px}
+.pk{background:#f4f7fa;border-radius:16px;padding:10px 4px;display:flex;flex-direction:column;align-items:center;gap:4px;font-weight:800;font-size:12px}
+.saveBar{position:fixed;left:0;right:0;bottom:0;padding:12px 14px calc(12px + var(--sab));display:flex;justify-content:center;background:linear-gradient(transparent,rgba(230,246,218,.95) 40%);z-index:20;pointer-events:none}
+#mkSave{pointer-events:auto;width:min(492px,100%);height:62px;border-radius:999px;background:var(--shu);color:#fff;font-size:30px;font-weight:800;box-shadow:0 5px 0 var(--shuD)}
+#mkSave:disabled{opacity:.35;cursor:default}
+#mkSave.ok:disabled{opacity:1;background:#4fae5a;box-shadow:0 5px 0 #3f9450}
+#mkSave::before{content:"✓"}
+#mkFly{position:fixed;left:50%;bottom:90px;width:60px;height:60px;margin-left:-30px;border-radius:50%;background:#fff;z-index:25;box-shadow:0 0 0 6px rgba(232,69,44,.3)}
+#mkFly.go{animation:fly 1.5s ease-in forwards}
+@keyframes fly{0%{transform:translateY(0) scale(1)}100%{transform:translateY(-80vh) scale(.2);opacity:0}}
+#toast{position:fixed;left:50%;top:20px;transform:translate(-50%,-80px);background:#fff;border-radius:999px;padding:8px 18px;z-index:90;transition:transform .3s}
+#toast.on{transform:translate(-50%,0)}
+@media (orientation:landscape) and (max-height:500px){
+  #title{gap:10px}#title h1{font-size:34px}
+  #aBtn{width:72px;height:72px}#aBtn::after{inset:18px}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="title" hidden>
+  <h1>They make my world</h1>
+  <div id="tCont"></div>
+  <div class="tNew"><input id="tName" maxlength="12" placeholder="なまえ" autocomplete="off"><button id="tGo" class="go" disabled>はじめる</button></div>
+</div>
+
+<div id="hud" hidden>
+  <button id="menuBtn"><i></i><i></i><i></i></button>
+  <div id="pocket"><span id="pk_candy" hidden><canvas width="52" height="52"></canvas><b>0</b></span><span id="pk_flower" hidden><canvas width="52" height="52"></canvas><b>0</b></span></div>
+  <button id="aBtn"></button>
+</div>
+<div id="stick" hidden><div id="knob"></div></div>
+<div id="rotate" hidden><i></i></div>
+
+<div id="menu" class="ov" hidden><div class="panel">
+  <button class="x" id="menuClose">×</button>
+  <h2 id="menuName"></h2>
+  <div class="link"><canvas id="menuIcon"></canvas><input id="menuLink" readonly><button class="cp" id="menuCopy"></button></div>
+  <div class="mrow"><button id="menuBoard">うわさ</button><button id="menuTitle">タイトル</button></div>
+</div></div>
+
+<!-- AI作成側 -->
+<div id="maker" hidden>
+  <div class="mkHead"><div id="mkWorld"></div><button id="mkBoard" aria-label="うわさ掲示板"></button></div>
+  <div id="mkBody">
+    <div class="card who">
+      <div class="lookBox"><canvas id="mkLook"></canvas><button id="mkDice">⚄</button></div>
+      <div class="whoR"><input id="mkName" maxlength="16" placeholder="なまえ" autocomplete="off"><div id="mkGroups"></div></div>
+    </div>
+    <div class="card"><h3>いちばん やりたいこと</h3><canvas id="mkMap"></canvas><div id="mkMainRow" hidden></div></div>
+    <div class="card"><h3>ほかにも</h3><div id="mkWants"></div><button class="plus" id="mkAddWant">＋</button></div>
+    <div class="card"><h3>いつも</h3><div id="mkRoutines"></div><button class="plus" id="mkAddRoutine">＋</button></div>
+    <div class="card" id="mkJoinSec" hidden><h3>さそわれたら いく</h3><div id="mkJoins"></div></div>
+  </div>
+  <div class="saveBar"><button id="mkSave" disabled></button></div>
+  <div id="mkFly" hidden></div>
+</div>
+<div id="picker" class="ov" hidden><div class="panel"><button class="x" id="pkClose">×</button><div id="pkGrid"></div></div></div>
+
+<!-- 録音 -->
+<div id="rec" class="ov" hidden><div class="panel">
+  <button class="x" id="rCancel">×</button>
+  <div id="rLabel"></div>
+  <button id="rStart" class="rbig"><i></i></button>
+  <button id="rStop" class="rbig" hidden><i></i></button>
+  <div id="rDone" hidden><button id="rRetry">↺</button><button id="rPlay">▶</button><button id="rOk">✓</button></div>
+  <div id="rBar"><div id="rFill"></div></div>
+  <div id="rErr" hidden>マイク ×</div>
+</div></div>
+
+<!-- うわさ掲示板 -->
+<div id="board" class="ov" hidden><div class="cork"><div id="bdWall"></div><button class="x" id="bdClose">×</button><button id="bdAdd">＋</button></div></div>
+<div id="compose" class="ov" hidden><div class="panel">
+  <button class="x" id="cpClose">×</button>
+  <textarea id="cpText" maxlength="140"></textarea>
+  <div id="cpColors"></div>
+  <div id="cpGroups"></div>
+  <button id="cpOk" class="go" disabled>✓</button>
+</div></div>
+<div id="toast"></div>
+
+<script type="module">
+import {drawIcon} from "./world.js";
+for(const k of["candy","flower"]){const c=document.querySelector("#pk_"+k+" canvas"),g=c.getContext("2d");g.scale(2,2);drawIcon(g,k,13,15,.8)}
+const P=new URLSearchParams(location.search);
+if(P.get("join")){const m=await import("./maker.js?v=2");m.start()}
+else{const m=await import("./game.js?v=2");m.start()}
+</script>
+</body>
+</html>
