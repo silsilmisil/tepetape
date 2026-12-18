@@ -210,5 +210,14 @@ service cloud.firestore {
         allow update, delete: if false;
       }
     }
+
+    // ===== Friendmade Mimeri：アンケート =====
+    match /fm_survey/{sid} {
+      allow get, list: if true;
+      allow create: if request.resource.data.keys().hasOnly(['code', 'world', 'mimeri', 'text', 'createdAt'])
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000;
+      allow update, delete: if false;
+    }
   }
 }

@@ -1,8 +1,8 @@
 // Friendmade Mimeri：プレイヤー側（横画面）
-import {$,store,ensureAudio,decodeVoice,playBuf,level,sfx,tone,noise,isTouch,copy} from "./common.js?v=11";
-import {WW,WH,C,ZONES,ZONE_COST,zoneAt,setOpen,buildFog,PLACES,HOME,BOARD,WANT,layout,inPlace,blocked,paintWorld,drawMimeri,mimeriTop,drawHand,drawCar,blitIcon,drawIcon,PLAYER_LOOK} from "./world.js?v=11";
-import {makeGame} from "./events.js?v=11";
-import {initBoard,openBoard} from "./board.js?v=11";
+import {$,store,ensureAudio,decodeVoice,playBuf,level,sfx,tone,noise,isTouch,copy} from "./common.js?v=13";
+import {WW,WH,C,ZONES,ZONE_COST,zoneAt,setOpen,buildFog,PLACES,HOME,BOARD,WANT,layout,inPlace,blocked,paintWorld,drawMimeri,mimeriTop,drawHand,drawCar,blitIcon,drawIcon,PLAYER_LOOK} from "./world.js?v=13";
+import {makeGame} from "./events.js?v=13";
+import {initBoard,openBoard} from "./board.js?v=13";
 
 const MYW="friendmade_worlds";
 let code=null,worldName="",bg=null,fog=null,cv,g,W=0,H=0,DPR=1,Z=1,running=false,T=0;
@@ -26,7 +26,7 @@ function updBgm(dt){const tgt=ev||!bgmOn?0:bgmTarget;bgm.volume=Math.max(0,Math.
 /* ============ はじまり ============ */
 export async function start(){
   cv=$("cv");g=cv.getContext("2d");bg=paintWorld();
-  addEventListener("resize",resize);resize();initInput();initBoard();initMenu();initMsg();
+  addEventListener("resize",resize);resize();initInput();initBoard();initMenu();initMsg();initEnd();if(isTouch)document.body.classList.add("touch");
   const q=new URLSearchParams(location.search).get("w");showTitle(q);
   requestAnimationFrame(loop);
 }
@@ -49,15 +49,17 @@ async function enter(c){
   drawQR($("qrSm"),joinURL(),328);drawQR($("qrLg"),joinURL(),900);updCoin();
   pl.x=HOME.x;pl.y=HOME.y+60;cam.x=pl.x;cam.y=pl.y;ais=[];items=[];for(let i=0;i<40;i++)spawnItem();
   await refresh();running=true;
-  if(!ais.length)showInvite();
+  if(!ais.length)showInvite();else hello();
   setInterval(refresh,ais.length?20000:7000);
 }
 const joinURL=()=>location.origin+location.pathname+"?join="+code;
 async function refresh(){
   let list=[];try{list=await store.listAIs(code)}catch(e){return}
-  for(const d of list){const a=ais.find(x=>x.id===d.id);if(a){if((d.updatedAt||0)!==(a.d.updatedAt||0)){a.d=d;a.look=d.look||a.look}}else{ais.push(mkAI(d));if(!$("invite").hidden){$("invite").hidden=true;sfx.yay()}}}
+  for(const d of list){const a=ais.find(x=>x.id===d.id);if(a){if((d.updatedAt||0)!==(a.d.updatedAt||0)){a.d=d;a.look=d.look||a.look}}else{ais.push(mkAI(d));if(!$("invite").hidden){$("invite").hidden=true;sfx.yay()}if(running)hello()}}
   try{rumorN=(await store.listRumors(code)).length}catch(e){}
 }
+function hello(){if(!ais.length||LS("fm_hello_"+code))return;LS("fm_hello_"+code,1);const c=$("helloPic"),q=c.getContext("2d");q.clearRect(0,0,c.width,c.height);q.save();q.scale(2,2);q.fillStyle="#9bdb5a";q.beginPath();q.ellipse(90,66,80,12,0,0,7);q.fill();ais.slice(0,3).forEach((a,i,arr)=>drawMimeri(q,90+(i-(arr.length-1)/2)*40,66,a.look,{lx:.4}));q.restore();
+  $("hello").hidden=false;sfx.yay();$("helloOk").onclick=()=>{$("hello").hidden=true;sfx.ok()}}
 // 最初：ミメリを作ってもらう
 function showInvite(){const v=$("invite");v.hidden=false;$("ivLink").value=joinURL();$("ivCode").textContent=code;drawQR($("ivQR"),joinURL(),420);
   $("ivCopy").onclick=()=>copy(joinURL(),()=>{$("ivCopy").classList.add("done");sfx.ok();setTimeout(()=>$("ivCopy").classList.remove("done"),1500)});$("ivClose").onclick=()=>{v.hidden=true;sfx.tap()}}
@@ -153,7 +155,7 @@ function startCall(a,w){
   a.slot=lay.m[0];a.act=null;a.excl=.8;a.state="slot";a.hop=.3;sfx.pop();
 }
 function reslot(){call.mem.forEach((m,i)=>m.slot=call.lay.m[i])}
-function joinCall(m){if(!call||call.mem.includes(m)||!call.cands.includes(m)||call.mem.length-1>=call.need)return false;call.mem.push(m);reslot();m.act=null;m.state="slot";m.excl=.4;return true}
+function joinCall(m){if(!call||call.mem.includes(m)||!call.cands.includes(m)||call.mem.length>=5)return false;call.mem.push(m);reslot();m.act=null;m.state="slot";m.excl=.4;return true}
 function leaveCall(m){if(!call||!call.mem.includes(m))return;if(m===call.owner){cancelCall();return}call.mem=call.mem.filter(x=>x!==m);reslot();m.state=backState(m);m.slot=null}
 // 招集：持ち場にいるときに SPACE → 同じことをしたいメンバーが 走ってくる
 function summon(){call.summoned=true;sfx.ok();tone([659,880,1175],.12,"triangle",.06,.08);call.owner.hop=.5;
@@ -271,7 +273,7 @@ function initInput(){
   $("aBtn").addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation();ensureAudio();startBgm();action()});
   $("aBtn").hidden=!isTouch;
 }
-const uiOpen=()=>!!msg||!$("board").hidden||!$("menu").hidden||!$("qrBig").hidden||!$("invite").hidden;
+const uiOpen=()=>!$("hello").hidden||!$("survey").hidden||!!msg||!$("board").hidden||!$("menu").hidden||!$("qrBig").hidden||!$("invite").hidden;
 function toWorld(sx,sy){return{x:cam.x+(sx-W/2)/(Z*cam.z),y:cam.y+(sy-H/2)/(Z*cam.z)}}
 function lockAhead(){
   const fx=pl.x+pl.fx*48,fy=pl.y+pl.fy*48;const z=zoneAt(fx,fy);if(!z||open.includes(z))return null;
@@ -318,6 +320,16 @@ function initMenu(){
   $("menuQR").onclick=()=>{$("qrBig").hidden=false;sfx.pop()};$("qrBig").onclick=()=>{$("qrBig").hidden=true};$("ivQRb").onclick=()=>{$("qrBig").hidden=false};
   const mc=$("menuIcon"),q=mc.getContext("2d");mc.width=120;mc.height=80;q.scale(2,2);drawIcon(q,"group",30,22,1.3);
   const cc=$("coinIc").getContext("2d");cc.scale(2,2);drawIcon(cc,"coin",13,13,.8);
+}
+function initEnd(){
+  $("endBtn").onclick=()=>{ensureAudio();sfx.pop();$("survey").hidden=false;$("svDone").hidden=true;$("svSend").disabled=!$("svText").value.trim()};
+  $("svText").oninput=()=>$("svSend").disabled=!$("svText").value.trim();
+  $("svTitle").onclick=()=>{location.href=location.pathname};
+  $("svSend").onclick=async()=>{const text=$("svText").value.trim().slice(0,2000);if(!text)return;$("svSend").disabled=true;
+    const r={code:code||"",world:worldName||"",mimeri:ais.length,text};
+    try{await store.addSurvey(r)}catch(e){}
+    try{if(window.SURVEY_URL)fetch(window.SURVEY_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain"},body:JSON.stringify({...r,at:new Date().toISOString()})})}catch(e){}
+    $("svText").value="";$("svDone").hidden=false;sfx.yay();setTimeout(()=>{location.href=location.pathname},1600)};
 }
 function drawQR(c,text,px){
   if(!window.qrcode||!c)return;const q=qrcode(0,"M");q.addData(text);q.make();const n=q.getModuleCount(),m=2,cell=Math.floor(px/(n+m*2));c.width=c.height=cell*(n+m*2);

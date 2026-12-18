@@ -1,6 +1,6 @@
 // Friendmade Mimeri：遊び（ミニゲーム）
-import {C,PLACES,drawMimeri,drawHand,drawCar,PLAYER_LOOK} from "./world.js?v=11";
-import {sfx,tone,noise} from "./common.js?v=11";
+import {C,PLACES,drawMimeri,drawHand,drawCar,PLAYER_LOOK} from "./world.js?v=13";
+import {sfx,tone,noise} from "./common.js?v=13";
 const rand=(a,b)=>a+Math.random()*(b-a);
 const lerp=(a,b,t)=>a+(b-a)*t;
 const ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;

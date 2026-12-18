@@ -40,3 +40,18 @@ Firebase の設定が読めないときは、ブラウザの中だけに保存�
 ## 注意（試作なので）
 - ミメリの更新を守る key はデータの中にあるので、本気で守るものではない
 - 遊んだ記録・コイン・広げたエリアは プレイヤーの端末に保存
+
+## アンケート（右下の「おわる」）
+- 回答は Firebase の `fm_survey` に保存される。**`answers.html` を開くと一覧**（CSVコピーもできる）
+  → `https://silsilmisil.github.io/tepetape/friendmade/answers.html`
+- Googleドライブ（スプレッドシート）にも送りたいとき：
+  1. Googleドライブで新しいスプレッドシートを作る → 拡張機能 → Apps Script
+  2. 下のコードを貼って保存 → デプロイ → 新しいデプロイ → 種類「ウェブアプリ」、アクセスできるユーザー「全員」→ デプロイ
+  3. 出てきたURLを `firebase-config.js` の最後に `window.SURVEY_URL="（URL）";` と1行足す
+```js
+function doPost(e){
+  const d=JSON.parse(e.postData.contents);
+  SpreadsheetApp.getActiveSpreadsheet().getSheets()[0].appendRow([d.at,d.world,d.code,d.mimeri,d.text]);
+  return ContentService.createTextOutput("ok");
+}
+```

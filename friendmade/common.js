@@ -30,6 +30,8 @@ const fb={
   async delRumor(c,id){await db.collection(COL).doc(c).collection("rumors").doc(id).delete()},
   async addReply(c,r){await db.collection(COL).doc(c).collection("replies").doc().set({...r,createdAt:NOW()})},
   async listReplies(c,aid){const q=await db.collection(COL).doc(c).collection("replies").where("aid","==",aid).get();return q.docs.map(d=>({id:d.id,...d.data(),t:ms(d.data().createdAt)}))},
+  async addSurvey(r){await db.collection("fm_survey").doc().set({...r,createdAt:NOW()})},
+  async listSurvey(){const q=await db.collection("fm_survey").get();return q.docs.map(d=>({id:d.id,...d.data(),t:ms(d.data().createdAt)}))},
   async addShot(c,r){await db.collection(COL).doc(c).collection("shots").doc().set({...r,createdAt:NOW()})},
   async listShots(c,aid){const q=await db.collection(COL).doc(c).collection("shots").where("aids","array-contains",aid).get();return q.docs.map(d=>({id:d.id,...d.data(),t:ms(d.data().createdAt)}))},
 };
@@ -49,6 +51,8 @@ const local={
   async delRumor(c,id){const o=lg();delete o[c].rumors[id];ls(o)},
   async addReply(c,r){const o=lg();(o[c].replies||(o[c].replies={}))[newId(10)]={...r,t:Date.now()};ls(o)},
   async listReplies(c,aid){const w=lg()[c];return w&&w.replies?Object.entries(w.replies).map(([id,r])=>({id,...r})).filter(r=>r.aid===aid):[]},
+  async addSurvey(r){const o=lg();(o._survey||(o._survey=[])).push({...r,t:Date.now()});ls(o)},
+  async listSurvey(){return(lg()._survey||[]).map((r,i)=>({id:String(i),...r}))},
   async addShot(c,r){const o=lg();(o[c].shots||(o[c].shots={}))[newId(10)]={...r,t:Date.now()};try{ls(o)}catch(e){const k=Object.keys(o[c].shots);delete o[c].shots[k[0]];ls(o)}},
   async listShots(c,aid){const w=lg()[c];return w&&w.shots?Object.entries(w.shots).map(([id,r])=>({id,...r})).filter(r=>(r.aids||[]).includes(aid)):[]},
 };
