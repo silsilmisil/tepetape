@@ -16,7 +16,7 @@ h1{font-size:22px;margin:0 0 6px}.sub{color:#6b7865;margin:0 0 16px;font-size:14
 <div class="bar"><button id="csv">CSVをコピー</button></div>
 <div id="list"></div></main>
 <script type="module">
-import {store} from "./common.js?v=13";
+import {store} from "./common.js?v=14";
 const list=(await store.listSurvey().catch(()=>[])).sort((a,b)=>(b.t||0)-(a.t||0));
 document.getElementById("n").textContent=list.length+"件";
 const box=document.getElementById("list");

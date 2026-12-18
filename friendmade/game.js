@@ -1,8 +1,8 @@
 // Friendmade Mimeri：プレイヤー側（横画面）
-import {$,store,ensureAudio,decodeVoice,playBuf,level,sfx,tone,noise,isTouch,copy} from "./common.js?v=13";
-import {WW,WH,C,ZONES,ZONE_COST,zoneAt,setOpen,buildFog,PLACES,HOME,BOARD,WANT,layout,inPlace,blocked,paintWorld,drawMimeri,mimeriTop,drawHand,drawCar,blitIcon,drawIcon,PLAYER_LOOK} from "./world.js?v=13";
-import {makeGame} from "./events.js?v=13";
-import {initBoard,openBoard} from "./board.js?v=13";
+import {$,store,ensureAudio,decodeVoice,playBuf,level,sfx,tone,noise,isTouch,copy} from "./common.js?v=14";
+import {WW,WH,C,ZONES,ZONE_COST,zoneAt,setOpen,buildFog,PLACES,HOME,BOARD,WANT,layout,inPlace,blocked,paintWorld,drawMimeri,mimeriTop,drawHand,drawCar,blitIcon,drawIcon,PLAYER_LOOK} from "./world.js?v=14";
+import {makeGame} from "./events.js?v=14";
+import {initBoard,openBoard} from "./board.js?v=14";
 
 const MYW="friendmade_worlds";
 let code=null,worldName="",bg=null,fog=null,cv,g,W=0,H=0,DPR=1,Z=1,running=false,T=0;
@@ -18,10 +18,7 @@ const clouds=[0,1,2,3,4].map(()=>({x:rand(0,WW),y:rand(0,WH),r:rand(260,420),v:r
 let birds=null,birdT=rand(6,14);
 const SP_WALK=290,SP_CARRY=320;
 
-/* ============ BGM ============ */
-const bgm=new Audio("bgm.mp3");bgm.loop=true;bgm.volume=0;let bgmOn=false,bgmTarget=.32;
-function startBgm(){if(bgmOn||!running)return;bgmOn=true;bgm.play().catch(()=>{bgmOn=false})}
-function updBgm(dt){const tgt=ev||!bgmOn?0:bgmTarget;bgm.volume=Math.max(0,Math.min(1,bgm.volume+(tgt-bgm.volume)*Math.min(1,dt*2)))}
+function startBgm(){}function updBgm(){}
 
 /* ============ はじまり ============ */
 export async function start(){
@@ -45,7 +42,7 @@ async function enter(c){
   ensureAudio();sfx.ok();const w=await store.getWorld(c).catch(()=>null);if(!w){showTitle();return}
   code=c;worldName=w.name;rememberWorld(c,w.name);doneMap=LS("fm_done_"+c)||{};open=LS("fm_open_"+c)||["base"];coins=LS("fm_coin_"+c)||0;
   setOpen(open);fog=buildFog(open);
-  history.replaceState(null,"","?w="+c);$("title").hidden=true;$("hud").hidden=false;$("menuName").textContent=w.name;$("menuLink").value=joinURL();
+  history.replaceState(null,"","?w="+c);$("title").hidden=true;$("hud").hidden=false;$("endBtn").hidden=false;$("menuName").textContent=w.name;$("menuLink").value=joinURL();
   drawQR($("qrSm"),joinURL(),328);drawQR($("qrLg"),joinURL(),900);updCoin();
   pl.x=HOME.x;pl.y=HOME.y+60;cam.x=pl.x;cam.y=pl.y;ais=[];items=[];for(let i=0;i<40;i++)spawnItem();
   await refresh();running=true;
@@ -325,6 +322,7 @@ function initEnd(){
   $("endBtn").onclick=()=>{ensureAudio();sfx.pop();$("survey").hidden=false;$("svDone").hidden=true;$("svSend").disabled=!$("svText").value.trim()};
   $("svText").oninput=()=>$("svSend").disabled=!$("svText").value.trim();
   $("svTitle").onclick=()=>{location.href=location.pathname};
+  $("svClose").onclick=()=>{$("survey").hidden=true;sfx.tap()};
   $("svSend").onclick=async()=>{const text=$("svText").value.trim().slice(0,2000);if(!text)return;$("svSend").disabled=true;
     const r={code:code||"",world:worldName||"",mimeri:ais.length,text};
     try{await store.addSurvey(r)}catch(e){}
@@ -503,7 +501,7 @@ function drawAI(a){
   if(a.dizzy>0)trouble(x,y-hop,a.look,a.dizzy);
   if(a.sweat>0){const top=y-hop+mimeriTop(a.look);g.fillStyle="rgba(120,190,255,.9)";g.beginPath();g.arc(x-16,top+6,3,0,7);g.arc(x+18,top+2,2.5,0,7);g.fill()}
   if(a.act&&(a.act.kind==="hit"||a.act.kind==="hitOther")&&a.act.phase==="bonk"){const t=a.act.t;if(t<.32)drawHand(g,x-a.dir*4,y-48-t*30,a.look.fill,6);else if(t<.55)drawHand(g,x+a.dir*18,y-38,a.look.fill,6)}
-  nameTag(a.d.name,x,y-hop+mimeriTop(a.look)-8);
+  {const d=dist(a,pl);if(d<230){g.save();g.globalAlpha=Math.min(1,(230-d)/60);nameTag(a.d.name,x,y-hop+mimeriTop(a.look)-8);g.restore()}}
   if(a.act&&a.act.kind==="fetch"&&a.act.phase==="back")blitIcon(g,a.act.item.type,x,y-80-hop,.38);
   if(a.act&&a.act.kind==="fetch"&&a.act.phase==="give"&&pl.carry!==a)drawFly(a);
   if(a.act&&a.act.kind==="flee"&&a.act.t<7&&a.excl<=0){g.strokeStyle="rgba(0,0,0,.35)";g.lineWidth=2;for(const dy of[-30,-20,-10]){g.beginPath();g.moveTo(x-a.dir*16,y+dy);g.lineTo(x-a.dir*28,y+dy);g.stroke()}}
