@@ -1,5 +1,5 @@
 // うわさ掲示板（コルクボードに 付箋）— 重ね表示（プレイヤー）とタブ内表示（ミメリ作成）
-import {$,store,sfx,ensureAudio} from "./common.js?v=14";
+import {$,store,sfx,ensureAudio} from "./common.js?v=16";
 const COLORS=["#fff59a","#ffc9d6","#bfeaff","#cff5b8","#ffd9a8"];
 let ctx=null;
 export function initBoard(){

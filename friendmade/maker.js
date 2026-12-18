@@ -1,7 +1,7 @@
 // Friendmade Mimeri：ミメリ作成画面（縦）
-import {$,store,newId,ensureAudio,decodeVoice,playBuf,sfx,recordVoice,initRecorderUI} from "./common.js?v=14";
-import {WW,WH,C,PLACES,WANTS,WANT,ROUTINES,paintWorld,drawMimeri,drawIcon,randomLook} from "./world.js?v=14";
-import {initBoard,mountBoard,openBoard} from "./board.js?v=14";
+import {$,store,newId,ensureAudio,decodeVoice,playBuf,sfx,recordVoice,initRecorderUI} from "./common.js?v=16";
+import {WW,WH,C,PLACES,WANTS,WANT,ROUTINES,paintWorld,drawMimeri,drawIcon,randomLook} from "./world.js?v=16";
+import {initBoard,mountBoard,openBoard} from "./board.js?v=16";
 
 let code="",world="",others=[],mine=null,bg=null,root=null;
 const st={name:"",groups:[],look:randomLook(),main:null,wants:[],routines:[],joins:[]};
@@ -19,7 +19,7 @@ const mines=()=>{try{return JSON.parse(localStorage.getItem("fm_mines_"+code))||
 function pastList(){const list=mines();screen(backBtn(0),h("h2",{class:"q",text:"今までのミメリ"}),...list.map(x=>h("button",{class:"wide",text:x.name||x.aid,onclick:()=>{localStorage.setItem("fm_mine_"+code,JSON.stringify({aid:x.aid,key:x.key}));location.reload()}})))}
 
 export async function start(){
-  document.body.classList.add("mk");$("cv").hidden=true;$("title").hidden=true;$("hud").hidden=true;$("rotate").hidden=true;
+  document.body.classList.add("mk");$("cv").hidden=true;$("title").hidden=true;$("hud").hidden=true;$("rotate").hidden=true;$("endBtn").hidden=true;
   root=$("mk");root.hidden=false;initRecorderUI();initBoard();
   code=(new URLSearchParams(location.search).get("join")||"").toUpperCase();
   const w=await store.getWorld(code).catch(()=>null);if(!w){root.appendChild(h("p",{class:"err",text:"×"}));return}

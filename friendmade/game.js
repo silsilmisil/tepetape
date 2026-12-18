@@ -1,8 +1,8 @@
 // Friendmade Mimeri：プレイヤー側（横画面）
-import {$,store,ensureAudio,decodeVoice,playBuf,level,sfx,tone,noise,isTouch,copy} from "./common.js?v=14";
-import {WW,WH,C,ZONES,ZONE_COST,zoneAt,setOpen,buildFog,PLACES,HOME,BOARD,WANT,layout,inPlace,blocked,paintWorld,drawMimeri,mimeriTop,drawHand,drawCar,blitIcon,drawIcon,PLAYER_LOOK} from "./world.js?v=14";
-import {makeGame} from "./events.js?v=14";
-import {initBoard,openBoard} from "./board.js?v=14";
+import {$,store,ensureAudio,decodeVoice,playBuf,level,sfx,tone,noise,isTouch,copy} from "./common.js?v=16";
+import {WW,WH,C,ZONES,ZONE_COST,zoneAt,setOpen,buildFog,PLACES,HOME,BOARD,WANT,layout,inPlace,blocked,paintWorld,drawMimeri,mimeriTop,drawHand,drawCar,blitIcon,drawIcon,PLAYER_LOOK} from "./world.js?v=16";
+import {makeGame} from "./events.js?v=16";
+import {initBoard,openBoard} from "./board.js?v=16";
 
 const MYW="friendmade_worlds";
 let code=null,worldName="",bg=null,fog=null,cv,g,W=0,H=0,DPR=1,Z=1,running=false,T=0;
@@ -320,6 +320,7 @@ function initMenu(){
 }
 function initEnd(){
   $("endBtn").onclick=()=>{ensureAudio();sfx.pop();$("survey").hidden=false;$("svDone").hidden=true;$("svSend").disabled=!$("svText").value.trim()};
+  $("endBtn").hidden=false;
   $("svText").oninput=()=>$("svSend").disabled=!$("svText").value.trim();
   $("svTitle").onclick=()=>{location.href=location.pathname};
   $("svClose").onclick=()=>{$("survey").hidden=true;sfx.tap()};
@@ -501,7 +502,7 @@ function drawAI(a){
   if(a.dizzy>0)trouble(x,y-hop,a.look,a.dizzy);
   if(a.sweat>0){const top=y-hop+mimeriTop(a.look);g.fillStyle="rgba(120,190,255,.9)";g.beginPath();g.arc(x-16,top+6,3,0,7);g.arc(x+18,top+2,2.5,0,7);g.fill()}
   if(a.act&&(a.act.kind==="hit"||a.act.kind==="hitOther")&&a.act.phase==="bonk"){const t=a.act.t;if(t<.32)drawHand(g,x-a.dir*4,y-48-t*30,a.look.fill,6);else if(t<.55)drawHand(g,x+a.dir*18,y-38,a.look.fill,6)}
-  {const d=dist(a,pl);if(d<230){g.save();g.globalAlpha=Math.min(1,(230-d)/60);nameTag(a.d.name,x,y-hop+mimeriTop(a.look)-8);g.restore()}}
+  {const d=dist(a,pl);if(d<115){g.save();g.globalAlpha=Math.min(1,(115-d)/30);nameTag(a.d.name,x,y-hop+mimeriTop(a.look)-8);g.restore()}}
   if(a.act&&a.act.kind==="fetch"&&a.act.phase==="back")blitIcon(g,a.act.item.type,x,y-80-hop,.38);
   if(a.act&&a.act.kind==="fetch"&&a.act.phase==="give"&&pl.carry!==a)drawFly(a);
   if(a.act&&a.act.kind==="flee"&&a.act.t<7&&a.excl<=0){g.strokeStyle="rgba(0,0,0,.35)";g.lineWidth=2;for(const dy of[-30,-20,-10]){g.beginPath();g.moveTo(x-a.dir*16,y+dy);g.lineTo(x-a.dir*28,y+dy);g.stroke()}}
