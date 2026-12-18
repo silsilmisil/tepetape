@@ -1,8 +1,8 @@
 // Friendmade Mimeri：プレイヤー側（横画面）
-import {$,store,ensureAudio,decodeVoice,playBuf,level,sfx,tone,noise,isTouch,copy} from "./common.js?v=10";
-import {WW,WH,C,ZONES,ZONE_COST,zoneAt,setOpen,buildFog,PLACES,HOME,BOARD,WANT,layout,inPlace,blocked,paintWorld,drawMimeri,mimeriTop,drawHand,drawCar,blitIcon,drawIcon,PLAYER_LOOK} from "./world.js?v=10";
-import {makeGame} from "./events.js?v=10";
-import {initBoard,openBoard} from "./board.js?v=10";
+import {$,store,ensureAudio,decodeVoice,playBuf,level,sfx,tone,noise,isTouch,copy} from "./common.js?v=11";
+import {WW,WH,C,ZONES,ZONE_COST,zoneAt,setOpen,buildFog,PLACES,HOME,BOARD,WANT,layout,inPlace,blocked,paintWorld,drawMimeri,mimeriTop,drawHand,drawCar,blitIcon,drawIcon,PLAYER_LOOK} from "./world.js?v=11";
+import {makeGame} from "./events.js?v=11";
+import {initBoard,openBoard} from "./board.js?v=11";
 
 const MYW="friendmade_worlds";
 let code=null,worldName="",bg=null,fog=null,cv,g,W=0,H=0,DPR=1,Z=1,running=false,T=0;
@@ -141,25 +141,37 @@ function runAct(a,dt){
 }
 
 /* ---- 呼びかけ（到着 → ！ → 持ち場へ → ぴょんぴょん → 黄色い所） ---- */
-function needOthers(a,w){const withG=(w.with||[]).filter(Boolean);if(!withG.length)return[];return ais.filter(x=>x!==a&&groupsOf(x).some(gn=>withG.includes(gn))).slice(0,4)}
+// 他の人と遊ぶとき 必要なミメリの数（自分もふくむ）：基本2、車だけ3
+const NEED={drive_cape:3};const needFor=id=>NEED[id]||2;
+function candOf(a,w){const withG=(w.with||[]).filter(Boolean);if(!withG.length)return[];return ais.filter(x=>x!==a&&groupsOf(x).some(gn=>withG.includes(gn)))}
 function sameWish(x,w){return wantsOf(x).some(q=>q.want===w.want&&(q.with||[]).length>0)}
+const backState=m=>m.d.main&&isDone(m,fixW(m.d.main).want)?"free":"idle";
 function startCall(a,w){
   if(call||ev||post)return;const lay=layout(WANT[w.want].place);
-  const withG=(w.with||[]).filter(Boolean);const mem=[a,...needOthers(a,w)];
-  call={owner:a,w,mem,lay,place:WANT[w.want].place,t:0,withG,seats:withG.length&&mem.length===1?Math.min(withG.length,3):0};
-  mem.forEach((m,i)=>{m.slot=lay.m[i]});
-  a.act=null;a.excl=.8;a.state="slot";a.hop=.3;sfx.pop();
-  for(const m of mem){if(m===a||pl.carry===m)continue;if(sameWish(m,w)){m.act=null;m.state="slot";m.excl=.9}}
+  const withG=(w.with||[]).filter(Boolean);const cands=candOf(a,w);const need=withG.length?needFor(w.want)-1:0;
+  call={owner:a,w,mem:[a],cands,need,lay,place:WANT[w.want].place,t:0,withG,summoned:false,seats:Math.max(0,need-cands.length)};
+  a.slot=lay.m[0];a.act=null;a.excl=.8;a.state="slot";a.hop=.3;sfx.pop();
 }
-function cancelCall(){if(!call)return;for(const m of call.mem){if(["slot","beckon"].includes(m.state))m.state=m.d.main&&isDone(m,fixW(m.d.main).want)?"free":"idle";m.slot=null}call=null}
+function reslot(){call.mem.forEach((m,i)=>m.slot=call.lay.m[i])}
+function joinCall(m){if(!call||call.mem.includes(m)||!call.cands.includes(m)||call.mem.length-1>=call.need)return false;call.mem.push(m);reslot();m.act=null;m.state="slot";m.excl=.4;return true}
+function leaveCall(m){if(!call||!call.mem.includes(m))return;if(m===call.owner){cancelCall();return}call.mem=call.mem.filter(x=>x!==m);reslot();m.state=backState(m);m.slot=null}
+// 招集：持ち場にいるときに SPACE → 同じことをしたいメンバーが 走ってくる
+function summon(){call.summoned=true;sfx.ok();tone([659,880,1175],.12,"triangle",.06,.08);call.owner.hop=.5;
+  const list=call.cands.filter(m=>!call.mem.includes(m)&&pl.carry!==m&&!m.inScene&&sameWish(m,call.w)).sort((x,y)=>dist(x,call.lay.pl)-dist(y,call.lay.pl));
+  for(const m of list){if(!joinCall(m))break;m.excl=.9}}
+function cancelCall(){if(!call)return;for(const m of call.mem){if(["slot","beckon"].includes(m.state))m.state=backState(m);m.slot=null}call=null}
 const arrived=m=>m.state==="beckon"&&pl.carry!==m;
-function callReady(){return call&&call.mem.every(arrived)}
+const gotOthers=()=>call?call.mem.slice(1).filter(arrived).length:0;
+const stillNeed=()=>call?Math.max(0,Math.min(call.need,call.cands.length)-gotOthers()):0;
+function callReady(){return call&&arrived(call.owner)&&stillNeed()===0}
 function updCall(dt){
   if(!call)return;call.t+=dt;
+  for(const m of call.cands){if(pl.carry===m||call.mem.includes(m)||m.act||m.inScene)continue;if(inPlace(call.place,m.x,m.y)&&!["slot","beckon"].includes(m.state))joinCall(m)}
   for(const m of call.mem){if(pl.carry===m)continue;if(m.state!=="slot"&&m.state!=="beckon"&&inPlace(call.place,m.x,m.y)&&!m.act){m.state="slot";m.excl=.5}}
   if(call.t>70&&Math.hypot(pl.x-call.lay.pl.x,pl.y-call.lay.pl.y)>400)cancelCall();
   if(callReady()&&Math.hypot(pl.x-call.lay.pl.x,pl.y-call.lay.pl.y)<30&&!pl.carry)startEvent();
 }
+const canSummon=()=>call&&call.need>0&&!call.summoned&&arrived(call.owner)&&stillNeed()>0&&call.cands.some(m=>!call.mem.includes(m)&&sameWish(m,call.w))&&(inPlace(call.place,pl.x,pl.y)||dist(pl,call.owner)<160);
 
 /* ============ 遊び ============ */
 function startEvent(){
@@ -270,10 +282,11 @@ function lockAhead(){
 function interactTarget(){
   if(ev||post||pl.lift)return null;
   if(pl.carry){const a=pl.carry;for(const w of wantsOf(a))if(inPlace(WANT[w.want].place,pl.x,pl.y))return{kind:"drop",here:true};return{kind:"drop"}}
+  if(canSummon())return{kind:"summon"};
   let best=null,bd=52;for(const a of ais){if(a.inScene||(a.act&&a.act.kind==="roll")||(a.act&&a.act.kind==="flee"&&a.excl>0))continue;const d=dist(a,pl);if(d<bd){bd=d;best=a}}
   if(best)return{kind:"ai",a:best};
   if(Math.hypot(pl.x-BOARD.x,pl.y-BOARD.y)<70)return{kind:"board"};
-  if(call&&call.seats){for(let i=1;i<=call.seats;i++){const s=call.lay.m[i];if(Math.hypot(pl.x-s.x,pl.y-s.y)<50)return{kind:"seat"}}}
+  if(call&&call.seats){for(let j=0;j<call.seats;j++){const s=call.lay.m[1+call.cands.length+j];if(s&&Math.hypot(pl.x-s.x,pl.y-s.y)<50)return{kind:"seat"}}}
   const lk=lockAhead();if(lk)return{kind:"lock",...lk};
   return null;
 }
@@ -282,13 +295,14 @@ function action(){
   if(ev){evPress();return}
   const it=interactTarget();if(!it)return;
   if(it.kind==="drop"){const a=pl.carry;pl.carry=null;let x=pl.x+pl.dir*26,y=pl.y+4;if(blocked(x,y,8)){x=pl.x;y=pl.y+2}a.x=x;a.y=y;a.squash=.6;sfx.drop();
-    if(call&&call.mem.includes(a)){if(inPlace(call.place,a.x,a.y)){a.state="slot";a.excl=.5}return}
+    if(call&&(call.mem.includes(a)||call.cands.includes(a))&&inPlace(call.place,a.x,a.y)){if(call.mem.includes(a)){a.state="slot";a.excl=.5;return}if(joinCall(a))return}
     const mw=fixW(a.d.main);const ws=undone(a).concat(wantsOf(a).filter(w=>isDone(a,w.want)));ws.sort((x,y)=>(x.want===(mw&&mw.want)?-1:0)-(y.want===(mw&&mw.want)?-1:0));
     for(const w of ws)if(inPlace(WANT[w.want].place,a.x,a.y)){if(call&&call.owner!==a)cancelCall();startCall(a,w);return}
     if(a.state!=="idle")a.state="free";return}
   if(it.kind==="ai"){const a=it.a;if(a.act){if(a.act.item)a.act.item.held=null;a.act=null;a.rot=0}
-    if(call&&call.owner===a)cancelCall();else if(call&&call.mem.includes(a)&&a.state!=="idle"){a.state=a.d.main&&isDone(a,fixW(a.d.main).want)?"free":"idle"}
+    if(call&&call.mem.includes(a))leaveCall(a);
     pl.lift={a,t:0,fx:a.x,fy:a.y};a.tx=null;sfx.pick();return}
+  if(it.kind==="summon"){summon();return}
   if(it.kind==="board"){openBoard({code,viewerGroups:null,canPost:false,groups:[]});return}
   if(it.kind==="seat"){openMenu(true);return}
   if(it.kind==="lock"){if(coins>=it.cost){coins-=it.cost;LS("fm_coin_"+code,coins);updCoin();open.push(it.zone);LS("fm_open_"+code,open);setOpen(open);fog=buildFog(open);sfx.yay();for(let i=0;i<5;i++)tone([523+i*131],.12,"triangle",.05,0,i*.08);for(let i=0;i<10;i++)spawnItem()}
@@ -388,8 +402,8 @@ function draw(){
   if(!(ev&&ev.game.screen&&ev.phase!=="in"))drawCar(g,PLACES.garage.x,PLACES.garage.y,0);
   // 呼びかけ：黄色（プレイヤー）・青（ほかの人）・空席
   if(call){const p=call.lay.pl;if(callReady()){const k=.5+.5*Math.sin(T*6);const gr=g.createRadialGradient(p.x,p.y,2,p.x,p.y,40);gr.addColorStop(0,"rgba(255,230,90,.75)");gr.addColorStop(1,"rgba(255,230,90,0)");g.fillStyle=gr;g.beginPath();g.ellipse(p.x,p.y,44,22,0,0,7);g.fill();g.strokeStyle=`rgba(255,215,40,${.6+.4*k})`;g.lineWidth=3.5;g.beginPath();g.ellipse(p.x,p.y,24+k*4,11+k*2,0,0,7);g.stroke()}
-    else if(call.mem.length>1||call.seats){const n=Math.max(call.mem.length,1+call.seats);for(let i=1;i<n;i++){const m=call.mem[i];if(m&&arrived(m))continue;const s=call.lay.m[i];const k=.5+.5*Math.sin(T*5+i);const gr=g.createRadialGradient(s.x,s.y,2,s.x,s.y,40);gr.addColorStop(0,"rgba(90,170,255,.7)");gr.addColorStop(1,"rgba(90,170,255,0)");g.fillStyle=gr;g.beginPath();g.ellipse(s.x,s.y,42,20,0,0,7);g.fill();g.strokeStyle=`rgba(60,140,255,${.6+.4*k})`;g.lineWidth=3.5;g.beginPath();g.ellipse(s.x,s.y,22+k*4,10+k*2,0,0,7);g.stroke()}}
-    for(let i=1;i<=call.seats;i++){const s=call.lay.m[i];g.save();g.globalAlpha=.5+.25*Math.sin(T*3);g.setLineDash([4,4]);g.strokeStyle="#fff";g.lineWidth=2.5;g.beginPath();g.ellipse(s.x,s.y-18,14,16,0,0,7);g.stroke();g.setLineDash([]);g.lineWidth=3;g.beginPath();g.moveTo(s.x-6,s.y-18);g.lineTo(s.x+6,s.y-18);g.moveTo(s.x,s.y-24);g.lineTo(s.x,s.y-12);g.stroke();g.restore()}}
+    else if(call.need>0&&arrived(call.owner)){const n=Math.min(call.need,Math.max(1,call.cands.length));for(let i=1;i<=n;i++){const m=call.mem[i];if(m&&arrived(m))continue;const s=call.lay.m[i];const k=.5+.5*Math.sin(T*5+i);const gr=g.createRadialGradient(s.x,s.y,2,s.x,s.y,40);gr.addColorStop(0,"rgba(90,170,255,.7)");gr.addColorStop(1,"rgba(90,170,255,0)");g.fillStyle=gr;g.beginPath();g.ellipse(s.x,s.y,42,20,0,0,7);g.fill();g.strokeStyle=`rgba(60,140,255,${.6+.4*k})`;g.lineWidth=3.5;g.beginPath();g.ellipse(s.x,s.y,22+k*4,10+k*2,0,0,7);g.stroke()}}
+    for(let j=0;j<call.seats;j++){const s=call.lay.m[1+call.cands.length+j];if(!s)continue;g.save();g.globalAlpha=.5+.25*Math.sin(T*3);g.setLineDash([4,4]);g.strokeStyle="#fff";g.lineWidth=2.5;g.beginPath();g.ellipse(s.x,s.y-18,14,16,0,0,7);g.stroke();g.setLineDash([]);g.lineWidth=3;g.beginPath();g.moveTo(s.x-6,s.y-18);g.lineTo(s.x+6,s.y-18);g.moveTo(s.x,s.y-24);g.lineTo(s.x,s.y-12);g.stroke();g.restore()}}
   const L=[];
   for(const it of items)if(!it.gone&&vis(it))L.push({y:it.y,f:()=>blitIcon(g,it.type,it.x,it.y-6+Math.sin(it.ph*2)*1.5,.4)});
   L.push({y:pl.y,f:drawPl});
@@ -401,7 +415,7 @@ function draw(){
   // 雲の幕
   if(fog)g.drawImage(fog,vx*.5,vy*.5,vw2*.5,vh2*.5,vx,vy,vw2,vh2);
   for(const a of ais)if(!a.inScene)drawOver(a);
-  if(ev){g.fillStyle=`rgba(0,0,0,${ev.dark*.94})`;g.fillRect(vx-10,vy-10,vw+20,vh+20);if(!ev.game.screen&&ev.dark>0)drawEventFloat()}
+  if(ev){g.fillStyle=`rgba(246,160,142,${ev.dark*.95})`;g.fillRect(vx-10,vy-10,vw+20,vh+20);if(!ev.game.screen&&ev.dark>0)drawEventFloat()}
   for(const p of parts){if(p.d>0)continue;g.globalAlpha=Math.min(1,p.life*2);if(p.coin){g.save();g.translate(p.x,p.y);g.scale(Math.cos(T*10+p.x)*.9,1);g.fillStyle=C.coin;g.strokeStyle="#c79a00";g.lineWidth=1.5;g.beginPath();g.arc(0,0,6,0,7);g.fill();g.stroke();g.restore()}else{g.fillStyle=p.c;g.fillRect(p.x-p.r,p.y-p.r,p.r*2,p.r*2)}}g.globalAlpha=1;
   // SPACE マーク
   const it=interactTarget();if(it&&(it.kind!=="drop"||it.here))drawKey(pl.x,pl.y+mimeriTop(PLAYER_LOOK)-(pl.carry?52:18),it);
@@ -426,7 +440,7 @@ function drawEventFloat(){
   // メッセージの主：ホワホワ ＋「クリック！」
   if(e.ready){const i=e.mem.indexOf(e.ready.a),p=ps.m[i];if(p){const s=p.scale||1,cx=p.x,cy=p.y-26*s;const gr=g.createRadialGradient(cx,cy,4,cx,cy,56*s);gr.addColorStop(0,`rgba(255,250,210,${.55+.2*Math.sin(T*5)})`);gr.addColorStop(1,"rgba(255,250,210,0)");g.fillStyle=gr;g.fillRect(cx-60*s,cy-60*s,120*s,120*s);
     for(let j=0;j<7;j++){const ph=(T*.4+j/7)%1;g.fillStyle=`rgba(255,255,255,${(1-ph)*.9})`;g.beginPath();g.arc(cx+Math.sin(j*2.3+T)*20*s,cy+10-ph*60*s,2.5+(1-ph)*2.5,0,7);g.fill()}
-    const ty=p.y+mimeriTop(e.ready.a.look)*s-30-Math.abs(Math.sin(T*5))*5;g.font="900 15px 'M PLUS Rounded 1c',sans-serif";const tw=g.measureText("クリック！").width+18;g.fillStyle="#fff";g.beginPath();g.roundRect(cx-tw/2,ty-14,tw,26,13);g.fill();g.beginPath();g.moveTo(cx-6,ty+11);g.lineTo(cx,ty+19);g.lineTo(cx+6,ty+11);g.fill();g.fillStyle=C.shu;g.textAlign="center";g.textBaseline="middle";g.fillText("クリック！",cx,ty)}}
+    const ty=p.y+mimeriTop(e.ready.a.look)*s-30-Math.abs(Math.sin(T*5))*5;g.font="900 11px 'M PLUS Rounded 1c',sans-serif";const tw=g.measureText("クリック！").width+14;g.fillStyle="#fff";g.beginPath();g.roundRect(cx-tw/2,ty-10,tw,20,10);g.fill();g.beginPath();g.moveTo(cx-5,ty+9);g.lineTo(cx,ty+15);g.lineTo(cx+5,ty+9);g.fill();g.fillStyle=C.shu;g.textAlign="center";g.textBaseline="middle";g.fillText("クリック！",cx,ty)}}
   g.restore();
 }
 function drawPose(p,look,isPl,m){
@@ -490,8 +504,8 @@ function drawOver(a){
   const x=a.dx??a.x,y=a.dy??a.y;const top=y+mimeriTop(a.look);
   if(a.excl>0){g.fillStyle=C.shu;g.font="900 30px sans-serif";g.textAlign="center";g.textBaseline="alphabetic";g.fillText("!",x,top-20);return}
   let w=null,fuzzy=false,names=[];
-  if(a.state==="idle"&&a.d.main&&WANT[fixW(a.d.main).want]){w=fixW(a.d.main).want;fuzzy=true;names=(a.d.main.with||[])}
-  if(call&&call.owner===a&&!callReady()&&(call.mem.length>1||call.seats)){w=call.w.want;names=call.withG}
+  if(a.state==="idle"&&a.d.main&&WANT[fixW(a.d.main).want]){w=fixW(a.d.main).want;fuzzy=true;const wg=(a.d.main.with||[]).filter(Boolean);names=wg.length?[wg[0]+" ×"+(needFor(w)-1)]:[]}
+  if(call&&call.owner===a&&!callReady()&&call.need>0){w=call.w.want;names=[call.withG[0]+" ×"+stillNeed()]}
   if(!w)return;
   const bob=Math.sin(T*2+hash(a.id))*3,bx=x+16,by=top-74+bob;
   g.font="800 12px 'M PLUS Rounded 1c',sans-serif";const label=names.slice(0,3).join("・")+(names.length>3?"…":"");const tw=label?Math.max(60,g.measureText(label).width+20):60;
