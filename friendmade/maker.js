@@ -1,7 +1,7 @@
 // Friendmade Mimeri：ミメリ作成画面（縦）
-import {$,store,newId,ensureAudio,decodeVoice,playBuf,sfx,recordVoice,initRecorderUI} from "./common.js?v=8";
-import {WW,WH,C,PLACES,WANTS,WANT,ROUTINES,paintWorld,drawMimeri,drawIcon,randomLook} from "./world.js?v=8";
-import {initBoard,mountBoard,openBoard} from "./board.js?v=8";
+import {$,store,newId,ensureAudio,decodeVoice,playBuf,sfx,recordVoice,initRecorderUI} from "./common.js?v=9";
+import {WW,WH,C,PLACES,WANTS,WANT,ROUTINES,paintWorld,drawMimeri,drawIcon,randomLook} from "./world.js?v=9";
+import {initBoard,mountBoard,openBoard} from "./board.js?v=9";
 
 let code="",world="",others=[],mine=null,bg=null,root=null;
 const st={name:"",groups:[],look:randomLook(),main:null,wants:[],routines:[],joins:[]};
@@ -100,10 +100,10 @@ function groupChips(box,onChange){
 }
 /* ---- 他の人は必要？（特になし＋グループのトグル） ---- */
 function withChips(box,obj,onChange=()=>{}){
-  box.innerHTML="";box.className="togs";obj.with=obj.with||[];
-  box.appendChild(h("div",{class:"togRow"+(!obj.with.length?" on":"")},h("span",{text:"特になし"}),h("button",{class:"tg"+(!obj.with.length?" on":""),onclick:()=>{sfx.tap();obj.with=[];withChips(box,obj,onChange);onChange()}},h("i"))));
-  for(const gname of allGroups()){const on=obj.with.includes(gname);box.appendChild(h("div",{class:"togRow"+(on?" on":"")},h("span",{text:gname}),h("button",{class:"tg"+(on?" on":""),onclick:()=>{sfx.tap();if(on)obj.with=obj.with.filter(x=>x!==gname);else obj.with.push(gname);withChips(box,obj,onChange);onChange()}},h("i"))))}
-  if(!allGroups().length)box.appendChild(h("p",{class:"lbl",text:"グループがまだありません"}));
+  box.innerHTML="";box.className="togs";obj.with=(obj.with||[]).slice(0,1);
+  const s=h("select",{class:"sel wsel"});s.appendChild(h("option",{value:"",text:"特になし"}));
+  for(const gname of allGroups())s.appendChild(h("option",{value:gname,text:gname,selected:obj.with[0]===gname}));
+  s.addEventListener("change",()=>{sfx.tap();obj.with=s.value?[s.value]:[];onChange()});box.appendChild(s);
 }
 /* ---- メッセージ（録音 or テキスト30字） ---- */
 function msgCtl(box,obj,onChange=()=>{},big=false){
