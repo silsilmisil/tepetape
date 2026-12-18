@@ -33,6 +33,7 @@ input,textarea,select{font:inherit;color:inherit}
 .tw:hover{background:var(--shu);color:#fff}
 .tNew{display:flex;gap:8px;background:#fff;border-radius:999px;padding:6px;box-shadow:0 4px 0 rgba(0,0,0,.12)}
 .tNew input{border:none;outline:none;padding:6px 14px;width:min(220px,46vw);font-size:17px;background:transparent}
+.tJoin{display:flex;gap:6px;background:rgba(255,255,255,.8);border-radius:999px;padding:4px}.tJoin input{border:none;outline:none;background:transparent;padding:4px 12px;width:110px;font-size:15px;text-transform:uppercase;letter-spacing:.1em}.tJoin button{font-weight:800;font-size:13px;padding:4px 12px;border-radius:999px;background:#fff}
 .go{background:var(--shu);color:#fff;border-radius:999px;padding:8px 20px;font-weight:800}
 .go:disabled{opacity:.35;cursor:default}
 
@@ -45,7 +46,15 @@ input,textarea,select{font:inherit;color:inherit}
 #pocket canvas{width:26px;height:26px}
 #todo{position:absolute;left:calc(14px + env(safe-area-inset-left));bottom:calc(14px + var(--sab));background:rgba(255,255,255,.92);border-radius:16px;padding:8px 12px;display:flex;align-items:center;gap:8px;box-shadow:0 3px 0 rgba(0,0,0,.12);font-weight:800;font-size:14px}
 #todo b{color:var(--shu);font-size:18px}
-#todoIcons{display:flex;gap:2px}#todoIcons canvas{width:30px;height:30px}
+#coin{position:absolute;right:calc(14px + env(safe-area-inset-right));top:calc(56px + var(--sat));background:#fff;border-radius:999px;padding:4px 14px 4px 6px;display:flex;align-items:center;gap:4px;font-weight:800;box-shadow:0 3px 0 rgba(0,0,0,.12)}#coin canvas{width:26px;height:26px}
+#invite{position:fixed;inset:0;z-index:45;background:rgba(240,250,230,.55);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:16px}
+.ivCard{background:#fff;border-radius:24px;padding:22px;width:min(460px,94vw);max-height:94vh;overflow:auto;display:flex;flex-direction:column;gap:12px;align-items:stretch;box-shadow:0 14px 40px rgba(0,60,0,.2);text-align:center}
+.ivCard h2{margin:0;font-family:"Zen Maru Gothic",sans-serif;font-size:22px}.ivCard p{margin:0;color:#5d6a55;font-weight:800;font-size:14px;line-height:1.6}
+.ivQRb{align-self:center;padding:0;border-radius:12px;box-shadow:0 0 0 2px #eef2ea;background:#fff}#ivQR{width:200px;height:200px;display:block}
+.ivCode{font-weight:800}.ivCode b{font-size:26px;letter-spacing:.15em;color:var(--shu);margin-left:6px}
+.ivClose{align-self:center;color:#8a9a80;font-weight:800;font-size:13px;padding:6px 12px}
+@media (max-height:500px){#ivQR{width:120px;height:120px}.ivCard{gap:6px;padding:14px}.ivCard h2{font-size:18px}}
+
 #aBtn{pointer-events:auto;position:absolute;right:calc(26px + env(safe-area-inset-right));bottom:calc(26px + var(--sab));width:84px;height:84px;border-radius:50%;background:rgba(255,255,255,.85);border:5px solid rgba(255,255,255,.6);box-shadow:0 4px 0 rgba(0,0,0,.15)}
 #aBtn::after{content:"";position:absolute;inset:22px;border-radius:50%;background:var(--shu);opacity:.35;transition:opacity .2s}
 #aBtn.hot::after{opacity:1;animation:pulse 1s infinite}
@@ -223,6 +232,12 @@ i.pen{width:16px;height:4px;background:currentColor;display:inline-block;transfo
 #picker .panel{width:100%;max-width:520px;border-radius:22px 22px 0 0;padding:20px 14px calc(20px + var(--sab))}
 #pkGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;margin-top:20px}
 .pk{background:#f4f7f0;border-radius:16px;padding:10px 4px;display:flex;flex-direction:column;align-items:center;gap:4px;font-weight:800;font-size:12px}
+.back{align-self:flex-start;color:#7a8a70;font-weight:800;font-size:14px;padding:4px 0;margin-bottom:-6px}
+.tiny{align-self:center;font-size:11px;color:#a8b09f;font-weight:800;text-decoration:underline;padding:2px}
+.hint{display:flex;align-items:center;gap:10px;background:#fffbe9;border-radius:16px;padding:10px 12px}.hint p{margin:0;flex:1;font-size:13px;font-weight:800;color:#7a6a3a;line-height:1.5}
+.corkBtn{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:800}.corkBtn i{width:52px;height:40px;border-radius:8px;border:5px solid #b98552;background:#d8a96a;position:relative;display:block}.corkBtn i::before{content:"";position:absolute;left:5px;top:5px;width:12px;height:12px;background:#fff59a}.corkBtn i::after{content:"";position:absolute;right:5px;top:9px;width:12px;height:12px;background:#ffc9d6}
+.togs{display:flex;flex-direction:column;gap:2px}.togRow{display:flex;align-items:center;justify-content:space-between;padding:6px 4px;border-bottom:1px solid #f0f3ec;font-weight:800}.togRow:last-child{border-bottom:none}.togRow.on span{color:var(--shu)}
+#board{z-index:55}#compose{z-index:58}
 .err{text-align:center;font-size:60px;padding-top:30vh}
 @media (orientation:landscape) and (max-height:500px){#title{gap:10px}#title h1{font-size:36px}#aBtn{width:72px;height:72px}#aBtn::after{inset:18px}}
 </style>
@@ -234,12 +249,14 @@ i.pen{width:16px;height:4px;background:currentColor;display:inline-block;transfo
   <h1>Friendmade<br>Mimeri<small>フレンドメイド・ミメリ</small></h1>
   <div id="tCont"></div>
   <div class="tNew"><input id="tName" maxlength="12" placeholder="なまえ" autocomplete="off"><button id="tGo" class="go" disabled>はじめる</button></div>
+  <div class="tJoin"><input id="tCode" maxlength="6" placeholder="コード" autocomplete="off"><button id="tMk">ミメリを作る</button></div>
 </div>
 
 <div id="hud" hidden>
   <button id="menuBtn"><i></i><i></i><i></i></button>
   <div id="pocket"><span id="pk_candy" hidden><canvas width="52" height="52"></canvas><b>0</b></span><span id="pk_flower" hidden><canvas width="52" height="52"></canvas><b>0</b></span></div>
-  <div id="todo" hidden>まだやっていないこと <b>×<span id="todoN">0</span></b><span id="todoIcons"></span></div>
+  <div id="todo" hidden>まだやれてないこと <b>×<span id="todoN">0</span></b></div>
+  <div id="coin"><canvas id="coinIc" width="52" height="52"></canvas><b id="coinN">0</b></div>
   <button id="aBtn"></button>
 </div>
 <div id="stick" hidden><div id="knob"></div></div>
@@ -262,6 +279,14 @@ i.pen{width:16px;height:4px;background:currentColor;display:inline-block;transfo
 </div></div>
 
 <div id="qrBig" hidden><canvas id="qrLg"></canvas></div>
+<div id="invite" hidden><div class="ivCard">
+  <h2>ミメリを制作してもらいましょう。</h2>
+  <p>友だちにこのURLかコードを送ると、あなたの島に住むミメリを作ってもらえます。</p>
+  <button id="ivQRb" class="ivQRb"><canvas id="ivQR"></canvas></button>
+  <div class="ivCode">コード <b id="ivCode"></b></div>
+  <div class="link"><input id="ivLink" readonly><button class="cp" id="ivCopy"></button></div>
+  <button id="ivClose" class="ivClose">島に入る</button>
+</div></div>
 <div id="mk" hidden></div>
 <div id="picker" class="ov" hidden><div class="panel"><button class="x" id="pkClose">×</button><div id="pkGrid"></div></div></div>
 
@@ -289,7 +314,7 @@ i.pen{width:16px;height:4px;background:currentColor;display:inline-block;transfo
 import {drawIcon} from "./world.js";
 for(const k of["candy","flower"]){const c=document.querySelector("#pk_"+k+" canvas"),g=c.getContext("2d");g.scale(2,2);drawIcon(g,k,13,15,.8)}
 const P=new URLSearchParams(location.search);
-if(P.get("join")){const m=await import("./maker.js?v=5");m.start()}else{const m=await import("./game.js?v=5");m.start()}
+if(P.get("join")){const m=await import("./maker.js?v=7");m.start()}else{const m=await import("./game.js?v=7");m.start()}
 </script>
 </body>
 </html>

@@ -9,7 +9,8 @@ export function initBoard(){
   $("cpText").oninput=()=>$("cpOk").disabled=!$("cpText").value.trim();
 }
 // 重ね表示（プレイヤー：読むだけ）
-export async function openBoard(o){ensureAudio();ctx={...o,wall:$("bdWall"),color:COLORS[0],sel:new Set()};$("board").hidden=false;sfx.pop();await render()}
+export async function openBoard(o){ensureAudio();ctx={...o,wall:$("bdWall"),color:COLORS[0],sel:new Set()};$("board").hidden=false;sfx.pop();
+  const cork=document.querySelector("#board .cork");let add=cork.querySelector(".bdAdd");if(!add){add=document.createElement("button");add.className="bdAdd";add.textContent="＋";add.onclick=()=>openCompose();cork.appendChild(add)}add.hidden=!o.canPost;await render()}
 // タブの中に 置く（ミメリ作成：貼る・はがす）
 export async function mountBoard(el,o){
   el.innerHTML="";const cork=document.createElement("div");cork.className="cork inline";const wall=document.createElement("div");wall.className="wall";cork.appendChild(wall);

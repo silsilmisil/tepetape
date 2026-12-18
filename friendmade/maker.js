@@ -1,7 +1,7 @@
 // Friendmade Mimeri：ミメリ作成画面（縦）
 import {$,store,newId,ensureAudio,decodeVoice,playBuf,sfx,recordVoice,initRecorderUI} from "./common.js";
 import {WW,WH,C,PLACES,WANTS,WANT,ROUTINES,paintWorld,drawMimeri,drawIcon,randomLook} from "./world.js";
-import {initBoard,mountBoard} from "./board.js";
+import {initBoard,mountBoard,openBoard} from "./board.js";
 
 let code="",world="",others=[],mine=null,bg=null,root=null;
 const st={name:"",groups:[],look:randomLook(),main:null,wants:[],routines:[],joins:[]};
@@ -14,6 +14,9 @@ function h(tag,p={},...kids){const e=document.createElement(tag);for(const k in 
 function iconCv(id,s=40){const c=h("canvas",{class:"ic"});const D=2;c.width=s*D;c.height=s*D;c.style.width=s+"px";c.style.height=s+"px";const g=c.getContext("2d");g.scale(D,D);drawIcon(g,id,s/2,s/2,s/56);return c}
 const allGroups=()=>[...new Set([...others.flatMap(a=>a.groups||(a.group?[a.group]:[])),...st.groups].filter(Boolean))];
 function fade(el){el.classList.add("fadein");return el}
+function backBtn(to){return h("button",{class:"back",text:"‹ もどる",onclick:e=>{e.stopPropagation();sfx.tap();wizard(to)}})}
+const mines=()=>{try{return JSON.parse(localStorage.getItem("fm_mines_"+code))||[]}catch(e){return[]}};
+function pastList(){const list=mines();screen(backBtn(0),h("h2",{class:"q",text:"今までのミメリ"}),...list.map(x=>h("button",{class:"wide",text:x.name||x.aid,onclick:()=>{localStorage.setItem("fm_mine_"+code,JSON.stringify({aid:x.aid,key:x.key}));location.reload()}})))}
 
 export async function start(){
   document.body.classList.add("mk");$("cv").hidden=true;$("title").hidden=true;$("hud").hidden=true;$("rotate").hidden=true;
@@ -40,34 +43,35 @@ function wizard(step){
     screen(fade(h("div",{class:"invite"},h("div",{class:"stamp"}),h("h2",{text:"招待状"}),pic,
       h("p",{},`あなたを `,h("b",{text:world}),` の島へ 住人としてご招待します。`),
       h("p",{text:"あなたの分身である “ミメリ” を作って、ぜひ訪れてください。"}),
-      h("button",{class:"big",text:"ミメリを作る！",onclick:()=>{ensureAudio();sfx.ok();wizard(1)}}))));
+      h("button",{class:"big",text:"ミメリを作る！",onclick:()=>{ensureAudio();sfx.ok();wizard(1)}}),
+      mines().length?h("button",{class:"tiny",text:"今までのミメリの編集",onclick:()=>pastList()}):null)));
   }
   if(step===1){// なまえ
     const inp=h("input",{class:"tin",maxlength:16,placeholder:"なまえ",autocomplete:"off",value:st.name});const ok=h("button",{class:"big",text:"決定",onclick:()=>{st.name=inp.value.trim();if(!st.name)return;sfx.ok();wizard(2)}});
     ok.disabled=!st.name;inp.addEventListener("input",()=>ok.disabled=!inp.value.trim());
     // エンターでは 決めない（文字の確定だけ）
-    screen(fade(h("h2",{class:"q",text:"あなたのなまえは？"})),fade(inp),fade(ok));setTimeout(()=>inp.focus(),300);
+    screen(backBtn(0),fade(h("h2",{class:"q",text:"あなたのなまえは？"})),fade(inp),fade(ok));setTimeout(()=>inp.focus(),300);
   }
   if(step===2){// 関係性（グループ・複数）
     const box=h("div",{class:"chips"});const ok=h("button",{class:"big",text:"決定",onclick:()=>{sfx.ok();wizard(3)}});
-    screen(fade(h("h2",{class:"q",text:`${world}との関係性はなんですか？`})),fade(h("p",{class:"sub",text:"いくつでも"})),fade(box),fade(ok));groupChips(box,()=>{});
+    screen(backBtn(1),fade(h("h2",{class:"q",text:`${world}との関係性はなんですか？`})),fade(h("p",{class:"sub",text:"複数選択可（例. 野球部）"})),fade(box),fade(ok));groupChips(box,()=>{});
   }
   if(step===3){// 見た目
     const top=h("div",{class:"who"},h("b",{text:st.name}),h("span",{class:"gs",text:st.groups.join("・")}));
     const cvs=h("canvas",{class:"lookBig","data-look":"1"});const re=h("button",{class:"recycle",onclick:()=>{ensureAudio();st.look=randomLook();sfx.pop();re.classList.remove("spin");void re.offsetWidth;re.classList.add("spin")}},recycleIcon());
-    screen(fade(top),fade(h("div",{class:"lookWrap"},cvs,re)),fade(h("button",{class:"big",text:"これで決定！",onclick:()=>{sfx.ok();wizard(4)}})));
+    screen(backBtn(2),fade(top),fade(h("div",{class:"lookWrap"},cvs,re)),fade(h("button",{class:"big",text:"これで決定！",onclick:()=>{sfx.ok();wizard(4)}})));
   }
   if(step===4){// 一番やりたいこと（ページをタップで進む）
-    const lines=[`ようこそ、${world}の島へ！`,`ここでは、あなたが作ったミメリを通して、${world}に干渉することができます。`,"マップにいくつかアクティビティが表示されていますね。",`この中からあなたが一番${world}としたいことを選びましょう。`];
+    const lines=[`ようこそ、${world}の島へ！`,`ここでは、あなたが作ったミメリが${world}と遊ぶことができます。`,"マップにいくつかアクティビティが表示されていますね。",`この中からあなたが一番${world}としたいことを選びましょう。`];
     let i=0;const q=h("h2",{class:"q"});const mapBox=h("div",{class:"mapBox",hidden:true});const below=h("div",{class:"below"});const tap=h("div",{class:"tapnext",text:"▼"});
-    const s=screen(q,mapBox,below,tap);
+    const s=screen(backBtn(3),q,mapBox,below,tap);
     const show=()=>{q.textContent=lines[i];q.classList.remove("fadein");void q.offsetWidth;q.classList.add("fadein");if(i>=2){mapBox.hidden=false}tap.hidden=i>=3;if(i>=3)pick()};
-    s.addEventListener("click",e=>{if(i<3&&!e.target.closest(".below")){i++;sfx.tap();show()}});show();
+    s.addEventListener("click",e=>{if(i<3&&!e.target.closest(".below")&&!e.target.closest(".back")){i++;sfx.tap();show()}});show();
     const mc=h("canvas",{class:"map"});mapBox.appendChild(mc);requestAnimationFrame(()=>drawMap(mc));
     function pick(){mc.onclick=e=>{const id=mapHit(mc,e);if(!id)return;sfx.pick();const prev=st.main;st.main={want:id,with:prev&&prev.with||[],msg:prev&&prev.msg||null};drawMap(mc);renderBelow()};if(st.main)renderBelow()}
     function renderBelow(){below.innerHTML="";const m=st.main;
       below.appendChild(fade(h("div",{class:"sayRow"},iconCv(m.want,44),h("span",{text:say(m.want)}))));
-      below.appendChild(fade(h("h3",{class:"q2",text:`${world}以外に一緒にやりたい人はいる？`})));
+      below.appendChild(fade(h("h3",{class:"q2",text:`${world}のほかに、他の人は必要？`})));
       const wb=h("div",{class:"chips"});below.appendChild(fade(wb));withChips(wb,m);
       below.appendChild(fade(h("button",{class:"big",text:"これで決定！",onclick:()=>{sfx.ok();wizard(5)}})));
       setTimeout(()=>below.scrollIntoView({behavior:"smooth",block:"end"}),50)}
@@ -75,8 +79,9 @@ function wizard(step){
   if(step===5){// メッセージ
     const m=st.main;const ctl=h("div",{class:"msgCtl"});
     const ok=h("button",{class:"big",text:"これで決定！",onclick:async()=>{if(!hasMsg(m))return;ok.disabled=true;await save();sfx.yay();app("edit",true)}});
-    screen(fade(h("div",{class:"sayRow"},iconCv(m.want,44),h("span",{text:say(m.want)}))),
-      fade(h("h2",{class:"q",text:"アクティビティを終えた後に、メッセージも送れます。"})),fade(h("p",{class:"sub",text:`${world}とやりたいことなど、このタイミングで伝えてしまいましょう。`})),fade(ctl),fade(ok));
+    screen(backBtn(4),fade(h("div",{class:"sayRow"},iconCv(m.want,44),h("span",{text:say(m.want)}))),
+      fade(h("h2",{class:"q",text:"アクティビティ中にメッセージを伝えましょう。"})),fade(h("p",{class:"sub",text:`${world}に言いたいこと、言っておきましょう。`})),fade(ctl),
+      fade(h("div",{class:"hint"},h("p",{text:"伝えたいことが思いつかなければ、こちらをみましょう。"}),h("button",{class:"corkBtn",onclick:()=>{ensureAudio();openBoard({code,viewerGroups:st.groups,me:mine&&mine.aid,canPost:true,groups:allGroups()})}},h("i"),h("span",{text:"うわさ掲示板"})))),fade(ok));
     msgCtl(ctl,m,()=>{ok.disabled=!hasMsg(m)},true);ok.disabled=!hasMsg(m);
   }
 }
@@ -88,16 +93,17 @@ function groupChips(box,onChange){
   box.innerHTML="";
   for(const gname of allGroups()){const on=st.groups.includes(gname);box.appendChild(h("button",{class:"chip"+(on?" on":""),text:gname,onclick:()=>{sfx.tap();if(on)st.groups=st.groups.filter(x=>x!==gname);else st.groups.push(gname);groupChips(box,onChange);onChange()}}))}
   const add=h("button",{class:"chip add",text:"＋",onclick:()=>{
-    const inp=h("input",{class:"chipIn",maxlength:16,placeholder:"グループ名"});
+    const inp=h("input",{class:"chipIn",maxlength:16,placeholder:"例. 野球部"});
     const row=h("span",{class:"addRow"},inp,h("button",{class:"mini ok",text:"追加",onclick:()=>{const v=inp.value.trim();if(v&&!st.groups.includes(v))st.groups.push(v);groupChips(box,onChange);onChange()}}),h("button",{class:"mini",text:"キャンセル",onclick:()=>groupChips(box,onChange)}));
     add.replaceWith(row);inp.focus()}});
   box.appendChild(add);
 }
-/* ---- 一緒にやりたい人（特になし＋グループ） ---- */
+/* ---- 他の人は必要？（特になし＋グループのトグル） ---- */
 function withChips(box,obj,onChange=()=>{}){
-  box.innerHTML="";obj.with=obj.with||[];
-  box.appendChild(h("button",{class:"chip"+(!obj.with.length?" on":""),text:"特になし",onclick:()=>{sfx.tap();obj.with=[];withChips(box,obj,onChange);onChange()}}));
-  for(const gname of allGroups()){const on=obj.with.includes(gname);box.appendChild(h("button",{class:"chip"+(on?" on":""),text:gname,onclick:()=>{sfx.tap();if(on)obj.with=obj.with.filter(x=>x!==gname);else obj.with.push(gname);withChips(box,obj,onChange);onChange()}}))}
+  box.innerHTML="";box.className="togs";obj.with=obj.with||[];
+  box.appendChild(h("div",{class:"togRow"+(!obj.with.length?" on":"")},h("span",{text:"特になし"}),h("button",{class:"tg"+(!obj.with.length?" on":""),onclick:()=>{sfx.tap();obj.with=[];withChips(box,obj,onChange);onChange()}},h("i"))));
+  for(const gname of allGroups()){const on=obj.with.includes(gname);box.appendChild(h("div",{class:"togRow"+(on?" on":"")},h("span",{text:gname}),h("button",{class:"tg"+(on?" on":""),onclick:()=>{sfx.tap();if(on)obj.with=obj.with.filter(x=>x!==gname);else obj.with.push(gname);withChips(box,obj,onChange);onChange()}},h("i"))))}
+  if(!allGroups().length)box.appendChild(h("p",{class:"lbl",text:"グループがまだありません"}));
 }
 /* ---- メッセージ（録音 or テキスト30字） ---- */
 function msgCtl(box,obj,onChange=()=>{},big=false){
@@ -115,15 +121,15 @@ function micIcon(){return h("i",{class:"mic"})}function penIcon(){return h("i",{
 function recycleIcon(){const c=h("canvas");c.width=c.height=88;const g=c.getContext("2d");g.scale(2,2);g.translate(22,22);g.strokeStyle=C.ink;g.lineWidth=3.5;g.lineCap="round";for(let k=0;k<2;k++){g.save();g.rotate(k*Math.PI);g.beginPath();g.arc(0,0,13,-.2,2.6);g.stroke();const a=2.6;g.fillStyle=C.ink;g.beginPath();g.moveTo(Math.cos(a)*13-6,Math.sin(a)*13-1);g.lineTo(Math.cos(a)*13+3,Math.sin(a)*13-7);g.lineTo(Math.cos(a)*13+3,Math.sin(a)*13+5);g.fill();g.restore()}return c}
 
 /* ---- 地図 ---- */
-const MX0=110,MY0=110,MX1=2290,MY1=1590;
-function wantXY(id){const p=PLACES[WANT[id].place];if(id==="drive_cape")return{x:p.x-50,y:p.y-30};if(id==="drive_park")return{x:p.x+50,y:p.y-30};return{x:p.x,y:p.y}}
+const MX0=150,MY0=150,MX1=3650,MY1=2750;
+function wantXY(id){const p=PLACES[WANT[id].place];return{x:p.x,y:p.y}}
 function drawMap(c){const D=Math.min(2,devicePixelRatio||1),w=c.clientWidth||340,hgt=w*(MY1-MY0)/(MX1-MX0);c.style.height=hgt+"px";c.width=w*D;c.height=hgt*D;const g=c.getContext("2d");g.setTransform(D,0,0,D,0,0);const k=w/(MX1-MX0);
   g.save();g.scale(k,k);g.translate(-MX0,-MY0);g.drawImage(bg,0,0);g.restore();
   for(const wd of WANTS){const p=wantXY(wd.id),x=(p.x-MX0)*k,y=(p.y-MY0)*k;const on=st.main&&st.main.want===wd.id,other=st.wants.some(q=>q.want===wd.id);
-    g.fillStyle="rgba(0,0,0,.18)";g.beginPath();g.ellipse(x,y+20,13,4,0,0,7);g.fill();g.fillStyle="#fff";g.beginPath();g.arc(x,y,on?23:18,0,7);g.fill();
+    g.fillStyle="rgba(0,0,0,.18)";g.beginPath();g.ellipse(x,y+20,13,4,0,0,7);g.fill();g.fillStyle="#fff";g.beginPath();g.arc(x,y,on?19:15,0,7);g.fill();
     if(on){g.strokeStyle=C.shu;g.lineWidth=4;g.stroke()}else if(other){g.strokeStyle=C.ink;g.lineWidth=2;g.setLineDash([3,3]);g.stroke();g.setLineDash([])}
-    drawIcon(g,wd.id,x,y,on?.6:.48)}}
-function mapHit(c,e){const r=c.getBoundingClientRect(),k=r.width/(MX1-MX0),mx=e.clientX-r.left,my=e.clientY-r.top;let best=null,bd=30;for(const wd of WANTS){const p=wantXY(wd.id),d=Math.hypot(mx-(p.x-MX0)*k,my-(p.y-MY0)*k);if(d<bd){bd=d;best=wd.id}}return best}
+    drawIcon(g,wd.id,x,y,on?.5:.4)}}
+function mapHit(c,e){const r=c.getBoundingClientRect(),k=r.width/(MX1-MX0),mx=e.clientX-r.left,my=e.clientY-r.top;let best=null,bd=24;for(const wd of WANTS){const p=wantXY(wd.id),d=Math.hypot(mx-(p.x-MX0)*k,my-(p.y-MY0)*k);if(d<bd){bd=d;best=wd.id}}return best}
 
 /* ---- 見た目（動く） ---- */
 let LT=0;
@@ -163,22 +169,16 @@ function editTab(body,unlocked){
   // ほかにも
   const wantsBox=h("div");body.appendChild(h("section",{class:"card"+(unlocked?" unlock":"")},h("h3",{text:"ほかにも やりたいこと"}),wantsBox,h("button",{class:"plus",text:"＋",onclick:()=>picker("want",()=>{touch();renderAll()})})));
   const rBox=h("div");body.appendChild(h("section",{class:"card"+(unlocked?" unlock":"")},h("h3",{text:"いつもの ふるまい"}),rBox,h("button",{class:"plus",text:"＋",onclick:()=>picker("routine",()=>{touch();renderAll()})})));
-  const jSec=h("section",{class:"card"},h("h3",{text:"さそわれたら いく"}));const jBox=h("div");jSec.appendChild(jBox);body.appendChild(jSec);
   body.appendChild(h("div",{class:"saveBar"},saveBtn));
   function renderAll(){
     requestAnimationFrame(()=>drawMap(mc));
-    mainBox.innerHTML="";if(st.main){const m=st.main;mainBox.append(h("div",{class:"sayRow"},iconCv(m.want,40),h("span",{text:say(m.want)})),h("p",{class:"lbl",text:"一緒に"}));const wb=h("div",{class:"chips"});withChips(wb,m,touch);mainBox.appendChild(wb);mainBox.appendChild(h("p",{class:"lbl",text:"あとで届くメッセージ"}));const mb=h("div",{class:"msgCtl"});msgCtl(mb,m,touch);mainBox.appendChild(mb)}
-    wantsBox.innerHTML="";st.wants.forEach((w,i)=>{const row=h("div",{class:"item"},h("div",{class:"sayRow"},iconCv(w.want,36),h("span",{text:say(w.want)}),h("button",{class:"rx",text:"×",onclick:()=>{st.wants.splice(i,1);sfx.drop();touch();renderAll()}})));const wb=h("div",{class:"chips sm"});withChips(wb,w,touch);const mb=h("div",{class:"msgCtl sm"});msgCtl(mb,w,touch);row.append(wb,mb);wantsBox.appendChild(row)});
+    mainBox.innerHTML="";if(st.main){const m=st.main;mainBox.append(h("div",{class:"sayRow"},iconCv(m.want,40),h("span",{text:say(m.want)})),h("p",{class:"lbl",text:`${world}のほかに、他の人は必要？`}));const wb=h("div",{class:"chips"});withChips(wb,m,touch);mainBox.appendChild(wb);mainBox.appendChild(h("p",{class:"lbl",text:"アクティビティ中のメッセージ"}));const mb=h("div",{class:"msgCtl"});msgCtl(mb,m,touch);mainBox.appendChild(mb)}
+    wantsBox.innerHTML="";st.wants.forEach((w,i)=>{const row=h("div",{class:"item"},h("div",{class:"sayRow"},iconCv(w.want,36),h("span",{text:say(w.want)}),h("button",{class:"rx",text:"×",onclick:()=>{st.wants.splice(i,1);sfx.drop();touch();renderAll()}})));const wb=h("div",{class:"chips sm"});withChips(wb,w,touch);const mb=h("div",{class:"msgCtl sm"});msgCtl(mb,w,touch);row.append(h("p",{class:"lbl",text:"他の人は必要？"}),wb,h("p",{class:"lbl",text:"メッセージ"}),mb);wantsBox.appendChild(row)});
     rBox.innerHTML="";st.routines.forEach((r,i)=>{const def=RMAP[r.type];const row=h("div",{class:"item"},h("div",{class:"sayRow"},iconCv(r.type,36),h("span",{text:def.name}),h("button",{class:"rx",text:"×",onclick:()=>{st.routines.splice(i,1);sfx.drop();touch();renderAll()}})));
       if(def.opts){const o=h("div",{class:"chips sm"});for(const[v,l]of def.opts)o.appendChild(h("button",{class:"chip"+((r.param||"five")===v?" on":""),text:l,onclick:()=>{r.param=v;sfx.tap();touch();renderAll()}}));row.appendChild(o)}
       if(def.target){const s=h("select",{class:"sel"});s.appendChild(h("option",{value:"",text:"だれ？"}));for(const gname of allGroups())s.appendChild(h("option",{value:"g:"+gname,text:"［"+gname+"］",selected:r.param==="g:"+gname}));for(const a of others)s.appendChild(h("option",{value:a.id,text:a.name,selected:r.param===a.id}));s.addEventListener("change",()=>{r.param=s.value;touch()});row.appendChild(s)}
       const vb=h("div",{class:"vrow"});const recR=async()=>{const u=await recordVoice({});if(!u)return;try{const id=await store.saveVoice(code,u);voices[id]=u;r.voice=id;touch();renderAll()}catch(e){}};
       vb.append(h("span",{class:"lbl",text:"そのあと 声"}),r.voice?h("button",{class:"vb has",onclick:()=>play(r.voice)},h("i",{class:"play"})):h("button",{class:"vb"+(def.needVoice?" need":""),onclick:recR},h("i",{class:"dot"})));if(r.voice)vb.appendChild(h("button",{class:"vr",text:"↺",onclick:recR}));row.appendChild(vb);rBox.appendChild(row)});
-    // さそわれたら
-    jBox.innerHTML="";const reqs=[];for(const a of others){const ag=a.groups||[];for(const w of[a.main,...(a.wants||[])])if(w&&WANT[w.want]&&(w.with||[]).some(gq=>st.groups.includes(gq)))reqs.push({a,w})}
-    jSec.hidden=!reqs.length;
-    for(const{a,w}of reqs){const on=st.joins.some(j=>j.aid===a.id&&j.want===w.want);const av=h("canvas");av.width=av.height=80;av.style.width=av.style.height="40px";const g=av.getContext("2d");g.scale(2,2);drawMimeri(g,20,36,{...(a.look||{fill:"w",body:"round",eyes:"pair"}),s:.62},{noShadow:true});
-      jBox.appendChild(h("div",{class:"jrow"},av,h("span",{class:"nm",text:a.name}),iconCv(w.want,34),h("button",{class:"tg"+(on?" on":""),onclick:()=>{sfx.tap();if(on)st.joins=st.joins.filter(j=>!(j.aid===a.id&&j.want===w.want));else st.joins.push({aid:a.id,want:w.want});touch();renderAll()}},h("i"))))}
     saveBtn.disabled=!valid()||!dirty;
   }
   renderAll();
@@ -203,7 +203,7 @@ async function replyTab(body){
 }
 function setTab(body){
   body.appendChild(h("section",{class:"card"},h("h3",{text:"ワールド"}),h("p",{class:"big2",text:world})));
-  body.appendChild(h("section",{class:"card"},h("h3",{text:"テスト用"}),h("button",{class:"wide",text:"別の人の名前で 新しく作る",onclick:()=>{localStorage.removeItem("fm_mine_"+code);location.reload()}})));
+  body.appendChild(h("section",{class:"card"},h("h3",{text:"テスト用"}),h("button",{class:"wide",text:"別の人の名前で 新しく作る",onclick:()=>{localStorage.removeItem("fm_mine_"+code);location.reload()}}),mines().length>1?h("button",{class:"wide",text:"今までのミメリの編集",onclick:()=>pastList()}):null));
 }
 
 /* ---- 保存 ---- */
@@ -211,6 +211,6 @@ async function save(){
   const aid=mine?mine.aid:newId(10),key=mine?mine.key:newId(14);
   const clean=w=>w&&({want:w.want,with:w.with||[],msg:w.msg?(w.msg.type==="voice"?{type:"voice",voice:w.msg.voice||null}:{type:"text",text:(w.msg.text||"").slice(0,30)}):null});
   const data={name:st.name.slice(0,16),groups:st.groups.slice(0,10),look:st.look,main:clean(st.main),wants:st.wants.map(clean),routines:st.routines.map(r=>({type:r.type,param:r.param??null,voice:r.voice||null})),joins:st.joins,key,createdAt:Date.now()};
-  try{await store.saveAI(code,aid,data);mine={aid,key};localStorage.setItem("fm_mine_"+code,JSON.stringify(mine));others=others.filter(a=>a.id!==aid)}catch(e){}
+  try{await store.saveAI(code,aid,data);mine={aid,key};localStorage.setItem("fm_mine_"+code,JSON.stringify(mine));const ms=mines().filter(x=>x.aid!==aid);ms.unshift({aid,key,name:data.name});localStorage.setItem("fm_mines_"+code,JSON.stringify(ms));others=others.filter(a=>a.id!==aid)}catch(e){}
 }
 window.__mk={st,save,get mine(){return mine},app,wizard};
