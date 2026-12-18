@@ -1,8 +1,8 @@
 // Friendmade Mimeri：プレイヤー側（横画面）
-import {$,store,ensureAudio,decodeVoice,playBuf,level,sfx,tone,noise,isTouch,copy} from "./common.js?v=9";
-import {WW,WH,C,ZONES,ZONE_COST,zoneAt,setOpen,buildFog,PLACES,HOME,BOARD,WANT,layout,inPlace,blocked,paintWorld,drawMimeri,mimeriTop,drawHand,drawCar,blitIcon,drawIcon,PLAYER_LOOK} from "./world.js?v=9";
-import {makeGame} from "./events.js?v=9";
-import {initBoard,openBoard} from "./board.js?v=9";
+import {$,store,ensureAudio,decodeVoice,playBuf,level,sfx,tone,noise,isTouch,copy} from "./common.js?v=10";
+import {WW,WH,C,ZONES,ZONE_COST,zoneAt,setOpen,buildFog,PLACES,HOME,BOARD,WANT,layout,inPlace,blocked,paintWorld,drawMimeri,mimeriTop,drawHand,drawCar,blitIcon,drawIcon,PLAYER_LOOK} from "./world.js?v=10";
+import {makeGame} from "./events.js?v=10";
+import {initBoard,openBoard} from "./board.js?v=10";
 
 const MYW="friendmade_worlds";
 let code=null,worldName="",bg=null,fog=null,cv,g,W=0,H=0,DPR=1,Z=1,running=false,T=0;
@@ -63,7 +63,8 @@ function showInvite(){const v=$("invite");v.hidden=false;$("ivLink").value=joinU
   $("ivCopy").onclick=()=>copy(joinURL(),()=>{$("ivCopy").classList.add("done");sfx.ok();setTimeout(()=>$("ivCopy").classList.remove("done"),1500)});$("ivClose").onclick=()=>{v.hidden=true;sfx.tap()}}
 
 /* ============ ミメリ ============ */
-const wantsOf=a=>[a.d.main,...(a.d.wants||[])].filter(w=>w&&WANT[w.want]);
+const OLDW={drive_park:"drive_cape"};const fixW=w=>w&&(OLDW[w.want]?{...w,want:OLDW[w.want]}:w);
+const wantsOf=a=>[a.d.main,...(a.d.wants||[])].map(fixW).filter(w=>w&&WANT[w.want]);
 const groupsOf=a=>a.d.groups||(a.d.group?[a.d.group]:[]);
 const isDone=(a,w)=>(doneMap[a.id]||[]).includes(w);
 const undone=a=>wantsOf(a).filter(w=>!isDone(a,w.want));
@@ -72,7 +73,7 @@ function mkAI(d){
   const h=hash(d.id);let x=0,y=0;
   for(let k=0;k<40;k++){const an=((h>>(k%20))%628)/100+k,r=110+((h>>3)+k*37)%190;x=HOME.x+Math.cos(an)*r*1.5;y=HOME.y+70+Math.sin(an)*r*.75;if(!blocked(x,y,14))break}
   const a={id:d.id,d,x,y,hx:x,hy:y,look:d.look||{fill:"w",body:"round",eyes:"pair"},walk:0,dir:1,cd:{},act:null,tx:null,ty:null,excl:0,seekCd:rand(3,8),rot:0,tilt:0,tv:0,squash:0,shake:0,hop:0,pending:[],kira:0,state:"idle"};
-  if(d.main&&isDone(a,d.main.want))a.state="free";return a;
+  if(d.main&&isDone(a,fixW(d.main).want))a.state="free";return a;
 }
 function roomOf(x,y){for(const id in PLACES){const p=PLACES[id];if(p.kind==="room"&&Math.abs(x-p.x)<p.w/2+16&&Math.abs(y-p.y)<p.h/2+16)return id}return null}
 function waypoint(a,x,y){
@@ -150,9 +151,9 @@ function startCall(a,w){
   a.act=null;a.excl=.8;a.state="slot";a.hop=.3;sfx.pop();
   for(const m of mem){if(m===a||pl.carry===m)continue;if(sameWish(m,w)){m.act=null;m.state="slot";m.excl=.9}}
 }
-function cancelCall(){if(!call)return;for(const m of call.mem){if(["slot","beckon"].includes(m.state))m.state=m.d.main&&isDone(m,m.d.main.want)?"free":"idle";m.slot=null}call=null}
+function cancelCall(){if(!call)return;for(const m of call.mem){if(["slot","beckon"].includes(m.state))m.state=m.d.main&&isDone(m,fixW(m.d.main).want)?"free":"idle";m.slot=null}call=null}
 const arrived=m=>m.state==="beckon"&&pl.carry!==m;
-function callReady(){return call&&call.mem.every(arrived)&&!call.seats}
+function callReady(){return call&&call.mem.every(arrived)}
 function updCall(dt){
   if(!call)return;call.t+=dt;
   for(const m of call.mem){if(pl.carry===m)continue;if(m.state!=="slot"&&m.state!=="beckon"&&inPlace(call.place,m.x,m.y)&&!m.act){m.state="slot";m.excl=.5}}
@@ -193,7 +194,7 @@ function endEvent(){
   let got=1+e.mem.length;
   e.mem.forEach((m,i)=>{m.inScene=false;m.slot=null;const p=ps.m[i];if(p&&!e.game.screen){m.x=p.x;m.y=p.y}if(blocked(m.x,m.y,6)){m.x=pl.x+(i+1)*24;m.y=pl.y+10}
     const mine=wantsOf(m).find(w=>w.want===e.id);if(mine)markDone(m,e.id);
-    if(m.state!=="free"&&m.d.main&&isDone(m,m.d.main.want)){m.state="free";m.hx=m.x;m.hy=m.y;m.freed=true}
+    if(m.state!=="free"&&m.d.main&&isDone(m,fixW(m.d.main).want)){m.state="free";m.hx=m.x;m.hy=m.y;m.freed=true}
     else if(m.state!=="free")m.state="idle";m.seekCd=rand(22,34);m.tx=null});
   // 遊び おわり → コイン → ジェスチャー
   const gest=[];for(const m of e.mem)for(const r of m.d.routines||[])if(r.type==="gesture")gest.push({m,k:r.param||"five",voice:r.voice});
@@ -234,14 +235,14 @@ function openMsg(item){
   ensureAudio();msg={item,phase:"play",t:0};const it=item.m;
   $("msg").hidden=false;$("mBtns").hidden=true;$("mReply").hidden=true;$("mLetter").hidden=true;$("mLetter").classList.remove("open");$("mPlane").hidden=true;
   if(it.type==="voice"){(async()=>{await speak(item.a,it.voice);if(msg&&msg.item===item){msg.phase="after";$("mBtns").hidden=false}})()}
-  else{msg.phase="letter";sfx.swing();const L=$("mLetter");L.querySelector("p").textContent=it.text;L.hidden=false;requestAnimationFrame(()=>L.classList.add("open"));setTimeout(()=>{if(msg&&msg.item===item){msg.phase="after";$("mBtns").hidden=false}},700)}
+  else{msg.phase="letter";sfx.swing();const L=$("mLetter");L.querySelector("p").textContent=it.text;L.hidden=false;setTimeout(()=>L.classList.add("open"),350);setTimeout(()=>{if(msg&&msg.item===item){msg.phase="after";$("mBtns").hidden=false}},2600)}
 }
 function untie(){}
 function closeMsg(){if(!msg)return;msg=null;$("msg").hidden=true;$("mLetter").classList.remove("open")}
 function drawMsg(dt){
   const c=$("mcv");if(!msg){return}msg.t+=dt;const D=DPR;if(c.width!==Math.round(W*D)){c.width=Math.round(W*D);c.height=Math.round(H*D)}const q=c.getContext("2d");q.setTransform(D,0,0,D,0,0);q.clearRect(0,0,W,H);
-  if(msg.item.m.type==="text"){q.fillStyle=`rgba(0,0,0,${Math.min(.45,msg.t*2)})`;q.fillRect(0,0,W,H)}
-  else{const lv=msg.phase==="play"?level():0;const gr=q.createRadialGradient(W,H/2,0,W,H/2,H*.9);gr.addColorStop(0,`rgba(255,255,255,${lv*.35})`);gr.addColorStop(1,"rgba(255,255,255,0)");q.fillStyle=gr;q.fillRect(0,0,W,H)}
+  if(msg.item.m.type==="text"){q.fillStyle=`rgba(0,0,0,${Math.min(.6,msg.t*.5)})`;q.fillRect(0,0,W,H)}
+  else{const lv=msg.phase==="play"?level():0;q.fillStyle=`rgba(0,0,0,${Math.min(.93,msg.t/1.4*.93)})`;q.fillRect(0,0,W,H);const gr=q.createRadialGradient(W,H/2,0,W,H/2,H*.9);gr.addColorStop(0,`rgba(255,255,255,${.06+lv*.45})`);gr.addColorStop(1,"rgba(255,255,255,0)");q.fillStyle=gr;q.fillRect(0,0,W,H)}
 }
 
 /* ============ 入力 ============ */
@@ -282,11 +283,11 @@ function action(){
   const it=interactTarget();if(!it)return;
   if(it.kind==="drop"){const a=pl.carry;pl.carry=null;let x=pl.x+pl.dir*26,y=pl.y+4;if(blocked(x,y,8)){x=pl.x;y=pl.y+2}a.x=x;a.y=y;a.squash=.6;sfx.drop();
     if(call&&call.mem.includes(a)){if(inPlace(call.place,a.x,a.y)){a.state="slot";a.excl=.5}return}
-    const ws=undone(a).concat(wantsOf(a).filter(w=>isDone(a,w.want)));ws.sort((x,y)=>(x===a.d.main?-1:0)-(y===a.d.main?-1:0));
-    for(const w of ws)if(inPlace(WANT[w.want].place,a.x,a.y)){startCall(a,w);return}
+    const mw=fixW(a.d.main);const ws=undone(a).concat(wantsOf(a).filter(w=>isDone(a,w.want)));ws.sort((x,y)=>(x.want===(mw&&mw.want)?-1:0)-(y.want===(mw&&mw.want)?-1:0));
+    for(const w of ws)if(inPlace(WANT[w.want].place,a.x,a.y)){if(call&&call.owner!==a)cancelCall();startCall(a,w);return}
     if(a.state!=="idle")a.state="free";return}
   if(it.kind==="ai"){const a=it.a;if(a.act){if(a.act.item)a.act.item.held=null;a.act=null;a.rot=0}
-    if(call&&call.owner===a)cancelCall();else if(call&&call.mem.includes(a)&&a.state!=="idle"){a.state=a.d.main&&isDone(a,a.d.main.want)?"free":"idle"}
+    if(call&&call.owner===a)cancelCall();else if(call&&call.mem.includes(a)&&a.state!=="idle"){a.state=a.d.main&&isDone(a,fixW(a.d.main).want)?"free":"idle"}
     pl.lift={a,t:0,fx:a.x,fy:a.y};a.tx=null;sfx.pick();return}
   if(it.kind==="board"){openBoard({code,viewerGroups:null,canPost:false,groups:[]});return}
   if(it.kind==="seat"){openMenu(true);return}
@@ -360,11 +361,11 @@ function updAI(a,dt){
   if(a.act){runAct(a,dt);return}
   if(post&&post.gest.some(q=>q.m===a))return;
   const dp=dist(a,pl);
-  if(a.state==="slot"){if(a.excl>0)return;a.slotT=(a.slotT||0)+dt;
+  if(a.state==="slot"){if(!call||!call.mem.includes(a)||!a.slot){a.state=a.d.main&&isDone(a,fixW(a.d.main).want)?"free":"idle";return}if(a.excl>0)return;a.slotT=(a.slotT||0)+dt;
     if(!a.lastP||Math.hypot(a.x-a.lastP.x,a.y-a.lastP.y)>40){a.lastP={x:a.x,y:a.y};a.stillT=0}else a.stillT=(a.stillT||0)+dt;
     if(a.stillT>2.5||a.slotT>14){burstAt({x:a.x,y:a.y-20},["#fff","#ddd"],10);a.x=a.slot.x;a.y=a.slot.y;burstAt({x:a.x,y:a.y-20},["#fff","#ddd"],10);sfx.pop();a.stillT=0}
     if(moveTo(a,a.slot.x,a.slot.y,200,dt)){a.state="beckon";a.slotT=0;a.dir=pl.x>a.x?1:-1}return}
-  if(a.state==="beckon"){a.dir=pl.x>a.x?1:-1;return}
+  if(a.state==="beckon"){a.dir=pl.x>a.x?1:-1;if(!call||!call.mem.includes(a))a.state=a.d.main&&isDone(a,fixW(a.d.main).want)?"free":"idle";return}
   if(a.state==="idle"){if(dp<200&&Math.abs(pl.x-a.x)>6)a.dir=pl.x>a.x?1:-1;return}
   a.seekCd-=dt;
   if(dp<260&&a.seekCd<=0&&!call&&!ev&&!post){const ws=wantsOf(a).filter(w=>open.includes(PLACES[WANT[w.want].place].zone||"base"));if(ws.length){const w=ws[Math.floor(Math.random()*ws.length)];a.seekCd=rand(30,45);startCall(a,w);return}}
@@ -454,14 +455,15 @@ function drawPl(){
   if(pl.carry){a=pl.carry;const bob=Math.sin(pl.walk*Math.PI*2)*1.5;ax=pl.x;ay=pl.y-hop+top+8+bob;drawHand(g,pl.x-14,ay-2,"r",5);drawHand(g,pl.x+14,ay-2,"r",5);
     const r=a.act&&a.act.kind==="hit"&&a.act.phase==="bonk"?Math.sin(a.act.t*14)*.5:0;
     // 向かう方向に やりたいことがあれば ミメリ自身が 点滅（近いほど速く）
-    const bl=pl.moving?guideNear(a):0;
+    const bl=pl.moving?Math.max(.001,guideNear(a))*(guideHit(a)?1:0):0;
     drawMimeri(g,ax,ay-(a.hop>0?Math.sin(a.hop*10)*4:0),a.look,{noShadow:true,rot:r+a.tilt,lx:pl.dir*.5,squash:a.squash});
-    if(bl>0){const sz=16+bl*34,ty=ay+mimeriTop(a.look)-10-Math.abs(Math.sin(T*8))*3;g.font=`900 ${sz}px sans-serif`;g.textAlign="center";g.textBaseline="alphabetic";g.lineWidth=4;g.strokeStyle="#fff";g.strokeText("!",ax+10,ty);g.fillStyle=C.shu;g.fillText("!",ax+10,ty)}
+    if(bl>0){const sz=9+bl*46,ty=ay+mimeriTop(a.look)-10-Math.abs(Math.sin(T*8))*3;g.font=`900 ${sz}px sans-serif`;g.textAlign="center";g.textBaseline="alphabetic";g.lineWidth=4;g.strokeStyle="#fff";g.strokeText("!",ax+10,ty);g.fillStyle=C.shu;g.fillText("!",ax+10,ty)}
     if(a.act&&a.act.kind==="hit"&&a.act.phase==="bonk"&&a.act.t>.2&&a.act.t<.5)drawHand(g,pl.x+6,ay-6,a.look.fill,6);
     if(a.act&&a.act.kind==="fetch"&&a.act.phase==="give")drawFly(a)}
   if(pl.heart>0){const u=1-pl.heart/1.2;g.globalAlpha=Math.min(1,pl.heart*2);g.fillStyle=C.shu;const hx=pl.x,hy=pl.y-90-u*20;g.beginPath();g.moveTo(hx,hy+6);g.bezierCurveTo(hx-12,hy-4,hx-6,hy-12,hx,hy-5);g.bezierCurveTo(hx+6,hy-12,hx+12,hy-4,hx,hy+6);g.fill();g.globalAlpha=1}
 }
-function guideNear(a){let best=0;for(const w of wantsOf(a)){const P=PLACES[WANT[w.want].place];const dx=P.x-pl.x,dy=P.y-pl.y,d=Math.hypot(dx,dy);if(d<90)continue;const cos=(dx*pl.fx+dy*pl.fy)/d;if(cos<.85)continue;const near=Math.max(.05,Math.min(1,1-(d-150)/1800))*(isDone(a,w.want)?.6:1);best=Math.max(best,near)}return best}
+function guideHit(a){for(const w of wantsOf(a)){const P=PLACES[WANT[w.want].place];const dx=P.x-pl.x,dy=P.y-pl.y,d=Math.hypot(dx,dy);if(d>=90&&(dx*pl.fx+dy*pl.fy)/d>=.85)return true}return false}
+function guideNear(a){let best=0;for(const w of wantsOf(a)){const P=PLACES[WANT[w.want].place];const dx=P.x-pl.x,dy=P.y-pl.y,d=Math.hypot(dx,dy);if(d<90)continue;const cos=(dx*pl.fx+dy*pl.fy)/d;if(cos<.85)continue;const near=Math.pow(Math.max(0,Math.min(1,1-(d-120)/1300)),1.6)*(isDone(a,w.want)?.6:1);best=Math.max(best,near)}return best}
 function trouble(x,y,L,k){const top=y+mimeriTop(L);g.fillStyle=`rgba(120,190,255,${Math.min(1,k)})`;g.beginPath();g.moveTo(x+18,top+2);g.quadraticCurveTo(x+24,top+12,x+18,top+14);g.quadraticCurveTo(x+12,top+12,x+18,top+2);g.fill();
   g.strokeStyle=`rgba(30,30,30,${Math.min(1,k)*.7})`;g.lineWidth=1.8;g.beginPath();for(let i=0;i<14;i++){const a=i*.7+T*6,r=2+i*.6;g.lineTo(x-16+Math.cos(a)*r,top-4+Math.sin(a)*r*.6)}g.stroke()}
 function drawFly(a){const act=a.act;const u=Math.min(1,act.t/.55);const fx=act.fx??a.x,fy=act.fy??a.y-50;const x=fx+(pl.x-fx)*u,y=fy+(pl.y-56-fy)*u-Math.sin(u*Math.PI)*30;blitIcon(g,act.item.type,x,y,.44)}
@@ -488,7 +490,7 @@ function drawOver(a){
   const x=a.dx??a.x,y=a.dy??a.y;const top=y+mimeriTop(a.look);
   if(a.excl>0){g.fillStyle=C.shu;g.font="900 30px sans-serif";g.textAlign="center";g.textBaseline="alphabetic";g.fillText("!",x,top-20);return}
   let w=null,fuzzy=false,names=[];
-  if(a.state==="idle"&&a.d.main){w=a.d.main.want;fuzzy=true;names=(a.d.main.with||[])}
+  if(a.state==="idle"&&a.d.main&&WANT[fixW(a.d.main).want]){w=fixW(a.d.main).want;fuzzy=true;names=(a.d.main.with||[])}
   if(call&&call.owner===a&&!callReady()&&(call.mem.length>1||call.seats)){w=call.w.want;names=call.withG}
   if(!w)return;
   const bob=Math.sin(T*2+hash(a.id))*3,bx=x+16,by=top-74+bob;

@@ -1,7 +1,7 @@
 // Friendmade Mimeri：ミメリ作成画面（縦）
-import {$,store,newId,ensureAudio,decodeVoice,playBuf,sfx,recordVoice,initRecorderUI} from "./common.js?v=9";
-import {WW,WH,C,PLACES,WANTS,WANT,ROUTINES,paintWorld,drawMimeri,drawIcon,randomLook} from "./world.js?v=9";
-import {initBoard,mountBoard,openBoard} from "./board.js?v=9";
+import {$,store,newId,ensureAudio,decodeVoice,playBuf,sfx,recordVoice,initRecorderUI} from "./common.js?v=10";
+import {WW,WH,C,PLACES,WANTS,WANT,ROUTINES,paintWorld,drawMimeri,drawIcon,randomLook} from "./world.js?v=10";
+import {initBoard,mountBoard,openBoard} from "./board.js?v=10";
 
 let code="",world="",others=[],mine=null,bg=null,root=null;
 const st={name:"",groups:[],look:randomLook(),main:null,wants:[],routines:[],joins:[]};
