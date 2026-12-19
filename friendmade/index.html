@@ -141,7 +141,7 @@ input,textarea,select{font:inherit;color:inherit}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{background:#fff;border:2px solid #dfe6d8;border-radius:999px;padding:7px 14px;font-weight:800;font-size:14px}
 .chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
-.chip.add{width:42px;padding:7px 0}
+.chip.add{white-space:nowrap}
 .chips.sm .chip{padding:3px 10px;font-size:12px}
 .addRow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .chipIn{border:2px solid var(--ink);border-radius:999px;padding:6px 12px;width:150px;outline:none;font-weight:800;font-size:16px}
@@ -247,7 +247,35 @@ body.touch #aBtn{bottom:calc(92px + var(--sab))}
 #svText{width:100%;height:170px;border:2px solid #dfe6d8;border-radius:14px;padding:12px;font-size:16px;resize:vertical;outline:none;-webkit-user-select:text;user-select:text}#svText:focus{border-color:var(--ink)}
 .svBtns{display:flex;justify-content:space-between;align-items:center;gap:10px}.svSub{color:#7a8a70;font-weight:800;padding:8px 12px}#svDone{margin:0;text-align:center;font-weight:800;color:#4fae5a}
 @media (max-height:500px){#svText{height:90px}.svCard ul{font-size:12px;line-height:1.5}}
+#mapBtn{pointer-events:auto;position:absolute;left:calc(12px + env(safe-area-inset-left));top:calc(64px + var(--sat));width:46px;height:46px;border-radius:50%;background:#fff;box-shadow:0 3px 0 rgba(0,0,0,.15);display:flex;align-items:center;justify-content:center}#mapIc{width:28px;height:28px}
+#mapOv{position:fixed;inset:0;z-index:42;background:rgba(255,255,255,.92);display:flex;align-items:center;justify-content:center;cursor:pointer}#mapCv{max-width:96vw;max-height:94vh;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.2)}
+.menuEnd{background:var(--shu);color:#fff;border-radius:14px;padding:12px;font-weight:800}
+#mCam{width:40px;height:40px;border-radius:50%;background:#f1f1f1;flex:none;position:relative}#mCam i{position:absolute;left:10px;top:13px;width:20px;height:14px;border:2.5px solid var(--ink);border-radius:4px}#mCam i::after{content:"";position:absolute;left:4px;top:1.5px;width:7px;height:7px;border:2px solid var(--ink);border-radius:50%}
+#mThumb{width:40px;height:40px;object-fit:cover;border-radius:8px;flex:none}
+#camOv{position:fixed;inset:0;z-index:70;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center}#camV{max-width:100vw;max-height:80vh;transform:scaleX(-1)}
+.camBar{display:flex;gap:40px;align-items:center;margin-top:14px}#camX{color:#fff;font-size:30px;width:56px;height:56px}#camShot{width:72px;height:72px;border-radius:50%;background:#fff;border:6px solid rgba(255,255,255,.4);background-clip:padding-box}
 #board{z-index:55}#compose{z-index:58}
+#toast{position:fixed;left:50%;top:20px;transform:translate(-50%,-90px);background:#fff;border-radius:999px;padding:10px 20px;font-weight:800;z-index:90;transition:transform .3s;box-shadow:0 6px 20px rgba(0,0,0,.15)}#toast.on{transform:translate(-50%,0)}
+.catalog{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.cat{background:#fff;border:3px solid #e6ecdf;border-radius:18px;padding:10px 4px 8px;display:flex;flex-direction:column;align-items:center;gap:2px;font-weight:800}
+.cat b{font-size:13px}.cat small{font-size:10px;color:#9aa58f}.cat small.multi{color:#2a6fd6}
+.cat.on{border-color:var(--shu);background:#fff4f1;box-shadow:0 0 0 3px rgba(232,69,44,.2)}
+.catalog.sm .cat canvas{width:44px!important;height:44px!important}
+#pkGrid.catalog{grid-template-columns:repeat(3,minmax(0,1fr))}
+.mapBox.mini{opacity:.9}
+.sayRow.lg{font-size:18px}
+.note2{margin:0;font-size:12px;font-weight:800;color:#2a6fd6;background:#eef5ff;border-radius:10px;padding:8px 10px;line-height:1.5}
+.recBig{display:flex;align-items:center;justify-content:center;gap:10px;background:var(--shu);color:#fff;border-radius:999px;padding:16px;font-size:18px;font-weight:800;box-shadow:0 4px 0 var(--shuD);width:100%}
+.recBig .dot{width:18px;height:18px;border-radius:50%;background:#fff;display:block}
+.recRow{display:flex;align-items:center;gap:10px}.vb.big{width:56px;height:56px}.lbl2{font-weight:800;color:#55624d;flex:1}
+.textLink{align-self:center;font-size:12px;color:#8a9a80;font-weight:800;text-decoration:underline;padding:2px 6px}
+.timing{margin:0;font-size:12px;color:#7a6a3a;font-weight:800}
+.vrow .timing{flex:1;min-width:120px}
+.liveCard{padding:0;overflow:hidden}.liveCv{width:100%;height:min(62vh,440px);display:block;background:#9bdb5a}.liveSt{margin:0;padding:10px 14px;font-weight:800;text-align:center}
+.foot button{position:relative}.badge{position:absolute;top:0;left:50%;margin-left:6px;background:var(--shu);color:#fff;font-style:normal;font-size:10px;font-weight:800;border-radius:999px;min-width:18px;height:18px;line-height:18px;padding:0 5px}
+.q.center{text-align:center}
+.repB{display:flex;flex-direction:column;gap:6px;flex:1}.repImg{width:100%;border-radius:10px}
+#toast{position:fixed;left:50%;top:20px;transform:translate(-50%,-90px);background:#fff;border-radius:999px;padding:10px 20px;font-weight:800;z-index:90;transition:transform .3s;box-shadow:0 6px 20px rgba(0,0,0,.15)}#toast.on{transform:translate(-50%,0)}
 .err{text-align:center;font-size:60px;padding-top:30vh}
 @media (orientation:landscape) and (max-height:500px){#title{gap:10px}#title h1{font-size:36px}#aBtn{width:72px;height:72px}#aBtn::after{inset:18px}}
 </style>
@@ -257,7 +285,7 @@ body.touch #aBtn{bottom:calc(92px + var(--sab))}
 
 <div id="title" hidden>
   <h1>Friendmade<br>Mimeri<small>フレンドメイド・ミメリ</small></h1>
-  <div class="ver">v0.3.9</div>
+  <div class="ver">v0.4.1</div>
   <div id="tCont"></div>
   <div class="tNew"><input id="tName" maxlength="12" placeholder="なまえ" autocomplete="off"><button id="tGo" class="go" disabled>はじめる</button></div>
   <div class="tJoin"><input id="tCode" maxlength="6" placeholder="コード" autocomplete="off"><button id="tMk">ミメリを作る</button></div>
@@ -265,6 +293,7 @@ body.touch #aBtn{bottom:calc(92px + var(--sab))}
 
 <div id="hud" hidden>
   <button id="menuBtn"><i></i><i></i><i></i></button>
+  <button id="mapBtn"><canvas id="mapIc" width="64" height="64"></canvas></button>
   <div id="pocket"><span id="pk_candy" hidden><canvas width="52" height="52"></canvas><b>0</b></span><span id="pk_flower" hidden><canvas width="52" height="52"></canvas><b>0</b></span></div>
   <div id="todo" hidden>まだやれてないこと <b>×<span id="todoN">0</span></b></div>
   <div id="coin"><canvas id="coinIc" width="52" height="52"></canvas><b id="coinN">0</b></div>
@@ -277,7 +306,7 @@ body.touch #aBtn{bottom:calc(92px + var(--sab))}
   <canvas id="mcv"></canvas>
   <div id="mLetter" hidden><p></p></div>
   <div id="mBtns" hidden><button id="mBack">もどる</button><button id="mReplyBtn">返事をする</button></div>
-  <div id="mReply" hidden><input id="mIn" maxlength="20" autocomplete="off"><button id="mSend" class="go" disabled>送る</button></div>
+  <div id="mReply" hidden><button id="mCam" aria-label="写真"><i></i></button><img id="mThumb" hidden alt=""><input id="mIn" maxlength="20" autocomplete="off" placeholder="20文字まで"><button id="mSend" class="go" disabled>送る</button></div>
   <div id="mPlane" hidden></div>
 </div>
 
@@ -287,6 +316,7 @@ body.touch #aBtn{bottom:calc(92px + var(--sab))}
   <button id="menuQR" aria-label="QR"><canvas id="qrSm"></canvas></button>
   <div class="link"><canvas id="menuIcon"></canvas><input id="menuLink" readonly><button class="cp" id="menuCopy"></button></div>
   <div class="mrow"><button id="menuBoard">うわさ</button><button id="menuTitle">タイトル</button></div>
+  <button id="menuEnd" class="menuEnd">おわる</button>
 </div></div>
 
 <div id="qrBig" hidden><canvas id="qrLg"></canvas></div>
@@ -313,6 +343,8 @@ body.touch #aBtn{bottom:calc(92px + var(--sab))}
   <p id="svDone" hidden>送信しました！</p>
 </div></div>
 <button id="endBtn">おわる</button>
+<div id="mapOv" hidden><canvas id="mapCv"></canvas></div>
+<div id="camOv" hidden><video id="camV" playsinline muted></video><div class="camBar"><button id="camX">×</button><button id="camShot"></button></div></div>
 <div id="mk" hidden></div>
 <div id="picker" class="ov" hidden><div class="panel"><button class="x" id="pkClose">×</button><div id="pkGrid"></div></div></div>
 
@@ -344,10 +376,10 @@ addEventListener("error",e=>{if(!window.__booted)bootFail(e.message)});addEventL
 setTimeout(()=>{if(!window.__booted)bootFail("timeout")},10000);
 </script>
 <script type="module">
-import {drawIcon} from "./world.js?v=16";
+import {drawIcon} from "./world.js?v=19";
 for(const k of["candy","flower"]){const c=document.querySelector("#pk_"+k+" canvas"),g=c.getContext("2d");g.scale(2,2);drawIcon(g,k,13,15,.8)}
 const P=new URLSearchParams(location.search);
-try{if(P.get("join")){const m=await import("./maker.js?v=16");await m.start()}else{const m=await import("./game.js?v=16");await m.start()}window.__booted=true}catch(e){bootFail(e.message)}
+try{if(P.get("join")){const m=await import("./maker.js?v=19");await m.start()}else{const m=await import("./game.js?v=19");await m.start()}window.__booted=true}catch(e){bootFail(e.message)}
 </script>
 </body>
 </html>

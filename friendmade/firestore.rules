@@ -186,7 +186,7 @@ service cloud.firestore {
       // うわさ掲示板（だれでも 貼れて、だれでも はがせる）
       match /rumors/{rid} {
         allow get, list: if true;
-        allow create: if request.resource.data.keys().hasOnly(['text', 'groups', 'by', 'color', 'x', 'y', 'rot', 'createdAt'])
+        allow create: if request.resource.data.keys().hasOnly(['text', 'groups', 'by', 'color', 'x', 'y', 'rot', 'gx', 'gy', 'createdAt'])
           && request.resource.data.text is string
           && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 140
           && request.resource.data.groups is list && request.resource.data.groups.size() <= 20;
@@ -196,10 +196,15 @@ service cloud.firestore {
       // プレイヤーからの 返事（20文字）
       match /replies/{rid} {
         allow get, list: if true;
-        allow create: if request.resource.data.keys().hasOnly(['aid', 'src', 'text', 'createdAt'])
-          && request.resource.data.text is string
-          && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 20;
+        allow create: if request.resource.data.keys().hasOnly(['aid', 'src', 'text', 'img', 'createdAt'])
+          && request.resource.data.text is string && request.resource.data.text.size() <= 20
+          && (!('img' in request.resource.data) || (request.resource.data.img is string && request.resource.data.img.size() < 400000));
         allow update, delete: if false;
+      }
+      // ようす（プレイヤーが遊んでいる間、2秒ごとに上書き）
+      match /live/{doc} {
+        allow get, list: if true;
+        allow write: if doc == 'now' && request.resource.data.keys().hasOnly(['t', 'pl', 'ev', 'a']);
       }
       // 遊んでいるところの スクショ（JPEG・小さめ）
       match /shots/{sid} {

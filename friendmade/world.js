@@ -56,31 +56,32 @@ export function layout(id){
 export function inPlace(id,x,y){const p=PLACES[id];if(p.kind==="room")return Math.abs(x-p.x)<p.w/2+4&&y>p.y-p.h/2&&y<p.y+p.h/2+34;return Math.hypot(x-p.x,y-p.y)<180}
 
 // やりたいこと（{n}＝ワールドの持ち主）
+// need：みんなで遊ぶ遊び（ミメリの人数）。ask：誘い文句。hope：道中のひとこと
 export const WANTS=[
-  {id:"drive_cape",place:"garage",name:"岬までドライブ",say:"{n}と島の外の岬までドライブに行く"},
-  {id:"pingpong",place:"pingpong",name:"卓球",say:"{n}と卓球で勝負する"},
-  {id:"darts",place:"darts",name:"ダーツ",say:"{n}とダーツで遊ぶ"},
-  {id:"golf",place:"golf",name:"ゴルフ",say:"{n}とゴルフをまわる"},
-  {id:"bar",place:"bar",name:"乾杯",say:"{n}と酒場で乾杯する"},
-  {id:"battle",place:"battle",name:"戦場",say:"{n}と戦場で一緒に戦う"},
-  {id:"kotatsu",place:"kotatsu",name:"こたつ",say:"{n}とこたつでまったりする"},
-  {id:"cheer",place:"cheer",name:"応援",say:"{n}を思いきり応援する"},
-  {id:"climb",place:"climb",name:"クライミング",say:"{n}と岩山をロッククライミングする"},
-  {id:"swim",place:"swim",name:"水浴び",say:"{n}と海で水浴びする"},
-  {id:"meeting",place:"meeting",name:"大人な会合",say:"{n}とスーツを決めてワインとディナー"},
-  {id:"rpg",place:"rpg",name:"RPGバトル",say:"{n}とスライムを倒しにいく"},
-  {id:"giant",place:"giant",name:"巨人",say:"{n}と巨人になって戦う"},
+  {id:"drive_cape",place:"garage",name:"岬までドライブ",say:"{n}と島の外の岬までドライブに行く",need:3,ask:"ドライブ行こうよ！",hope:"みんなで岬に行きたかったんだよね…"},
+  {id:"pingpong",place:"pingpong",name:"卓球",say:"{n}と卓球で勝負する",ask:"卓球しよ！",hope:"卓球したかったんだよね…"},
+  {id:"darts",place:"darts",name:"ダーツ",say:"{n}とダーツで遊ぶ",ask:"ダーツ投げにいこ！",hope:"ダーツ、ひさしぶりだな…"},
+  {id:"golf",place:"golf",name:"ゴルフ",say:"{n}とゴルフをまわる",ask:"ゴルフ行こう！",hope:"いっしょにまわりたかったんだ"},
+  {id:"bar",place:"bar",name:"乾杯",say:"{n}と酒場で乾杯する",need:2,ask:"一杯どう？",hope:"みんなで乾杯したかったんだよね"},
+  {id:"battle",place:"battle",name:"戦場",say:"{n}と戦場で一緒に戦う",ask:"戦いにいくぞ！",hope:"背中は任せた…"},
+  {id:"kotatsu",place:"kotatsu",name:"こたつ",say:"{n}とこたつでまったりする",ask:"こたつ入ろ〜",hope:"ぬくぬくしたかったんだよね…"},
+  {id:"cheer",place:"cheer",name:"応援",say:"{n}を思いきり応援する",ask:"応援させて！",hope:"ずっと応援したかったんだ"},
+  {id:"climb",place:"climb",name:"クライミング",say:"{n}と岩山をロッククライミングする",ask:"山、登ろうよ！",hope:"てっぺんからの景色、見たいな"},
+  {id:"swim",place:"swim",name:"水浴び",say:"{n}と海で水浴びする",ask:"海いこ！",hope:"水かけたかったんだよね…"},
+  {id:"meeting",place:"meeting",name:"大人な会合",say:"{n}とスーツを決めてワインとディナー",need:2,ask:"今夜はディナーだ",hope:"大人っぽいこと、してみたくて"},
+  {id:"rpg",place:"rpg",name:"RPGバトル",say:"{n}とスライムを倒しにいく",ask:"スライム倒そう！",hope:"冒険したかったんだよね…"},
+  {id:"giant",place:"giant",name:"巨人",say:"{n}と巨人になって戦う",ask:"巨人になろう！",hope:"でっかくなりたかった…"},
 ];
 export const WANT=Object.fromEntries(WANTS.map(w=>[w.id,w]));
 export const ROUTINES=[
-  {id:"candy",name:"お菓子をあげる"},
-  {id:"flower",name:"花をあげる"},
-  {id:"hit",name:"たまに叩く"},
-  {id:"roll",name:"たまに暴れ出す"},
-  {id:"shout",name:"たまに奇声をあげる",needVoice:true},
-  {id:"flee",name:"逃げ出す（鬼ごっこ）"},
-  {id:"gesture",name:"遊んだあと",opts:[["five","ハイタッチ"],["shake","握手"],["hit","叩く"],["salute","敬礼"]]},
-  {id:"hitOther",name:"あいつを叩く",target:true},
+  {id:"candy",name:"お菓子をあげる",after:"お菓子を渡したあと"},
+  {id:"flower",name:"花をあげる",after:"花を渡したあと"},
+  {id:"hit",name:"たまに叩く",after:"叩いたあと"},
+  {id:"roll",name:"たまに暴れ出す",after:"暴れたあと"},
+  {id:"shout",name:"たまに奇声をあげる",needVoice:true,after:"奇声として"},
+  {id:"flee",name:"逃げ出す（鬼ごっこ）",after:"つかまったとき"},
+  {id:"gesture",name:"遊んだあと",after:"遊んだあとの手のあいさつのあと",opts:[["five","ハイタッチ"],["shake","握手"],["hit","叩く"],["salute","敬礼"]]},
+  {id:"hitOther",name:"あいつを叩く",target:true,after:"叩いたあと"},
 ];
 
 /* ================= 乱数 ================= */
